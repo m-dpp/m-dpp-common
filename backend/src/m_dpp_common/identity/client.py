@@ -166,6 +166,13 @@ class IdentityClient:
         """
         return await self._get(f"/organisations/{organisation_id}/lab-config")
 
+    async def list_organisation_keys(self, organisation_id: str) -> list[dict]:
+        """The public keys an organisation signs with — revoked ones included,
+        flagged, because a verifier must be able to tell "unknown key" from
+        "revoked key". Public: reading them needs no more than reading the
+        organisation."""
+        return await self._get(f"/organisations/{organisation_id}/keys")
+
     async def list_roles(self) -> list[dict]:
         return await self._get("/admin/rbac/roles")
 

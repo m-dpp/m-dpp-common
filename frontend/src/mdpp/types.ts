@@ -17,6 +17,11 @@ export type AnalysisType = "in_loco" | "submitted_data";
 export type DeclarationReason = "initial" | "correction" | "spec_change" | "post_test";
 
 /** A taxonomy node, as the comparison object names one. */
+/** `signed`: verifies against a key the laboratory registered. `unsigned`: sent
+ *  without a signature. `invalid`: a signature was sent and does not hold — the
+ *  result is kept and never used as evidence. */
+export type SignatureStatus = "signed" | "unsigned" | "invalid";
+
 export interface FibreRef {
   slug: string;
   label: string;
@@ -125,6 +130,8 @@ export interface ComparisonTest {
   status: TestStatus;
   requested_at: string | null;
   verification_status: VerificationStatus | null;
+  /** Whether the laboratory signed the result, and whether that held. */
+  signature_status?: SignatureStatus | null;
   analysis_type: AnalysisType | null;
   method_reference: string | null;
   analysed_at: string | null;
@@ -185,6 +192,8 @@ export interface TestListItem {
   withdrawn_reason: string | null;
   analysis_type: AnalysisType | null;
   verification_status: VerificationStatus | null;
+  /** Whether the laboratory signed the result, and whether that held. */
+  signature_status?: SignatureStatus | null;
   method_reference: string | null;
   analysed_at: string | null;
   has_result: boolean;

@@ -10,6 +10,7 @@ import type {
 } from "../../mdpp/types";
 import { comparison as text } from "../../i18n/bundles/comparison";
 import { useT } from "../../i18n/translate";
+import { keysText } from "../../i18n/bundles/keys";
 import s from "./Comparison.module.css";
 
 /**
@@ -230,6 +231,7 @@ export function Comparison({ comparison, showLegend = true, contextNote }: Compa
   const { test, declaration, rows, flags } = comparison;
   const verified = test.verification_status === "verified";
   const t = useT(text);
+  const tk = useT(keysText);
 
   return (
     <div className={s.wrap}>
@@ -237,6 +239,14 @@ export function Comparison({ comparison, showLegend = true, contextNote }: Compa
         <Chip tone={verified ? "ok" : "warn"} dot>
           {verified ? t("verified") : test.verification_status ?? t("unverified")}
         </Chip>
+        {test.signature_status && (
+          <Chip
+            tone={test.signature_status === "signed" ? "ok" : test.signature_status === "invalid" ? "error" : "neutral"}
+            title={tk(`sigHint_${test.signature_status}`)}
+          >
+            {tk(`sig_${test.signature_status}`)}
+          </Chip>
+        )}
         {test.analysis_type && (
           <Chip tone={test.analysis_type === "in_loco" ? "neutral" : "warn"}>
             {test.analysis_type === "in_loco" ? t("inLoco") : t("clientSubmitted")}

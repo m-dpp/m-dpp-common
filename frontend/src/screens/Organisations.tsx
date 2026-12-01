@@ -19,6 +19,7 @@ import { errorMessage, useAsync } from "../hooks/useAsync";
 import { common } from "../i18n/bundles/common";
 import { organisations as organisationsText } from "../i18n/bundles/organisations";
 import { useT } from "../i18n/translate";
+import { OrganisationKeys } from "./OrganisationKeys";
 import s from "./Organisations.module.css";
 
 /** Identifier schemes an organisation may (optionally) carry, stored in `attrs[scheme]`. */
@@ -348,6 +349,8 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
           {editing && canAssignRoles && <span className="mdpp-xs mdpp-muted">{t("roleChangesImmediate")}</span>}
           {editing && !canAssignRoles && <span className="mdpp-xs mdpp-muted">{t("onlyPlatformAdmin")}</span>}
         </div>
+
+        <OrganisationKeys organisationId={org.id} canEdit={canUpdate && active} />
 
         <div className={s.section}>
           <div className={s.sectionTitle}>{t("attributes")}</div>

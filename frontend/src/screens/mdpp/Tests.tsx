@@ -12,10 +12,11 @@ import { Table } from "../../design/Table";
 import { errorMessage, useAsync } from "../../hooks/useAsync";
 import { useOrganisationsWithRole } from "../../hooks/useOrganisationsWithRole";
 import { common } from "../../i18n/bundles/common";
+import { keysText } from "../../i18n/bundles/keys";
 import { testsText } from "../../i18n/bundles/tests";
 import { useT } from "../../i18n/translate";
 import { useMdpp } from "../../mdpp/context";
-import type { AnalysisType, ComparisonResponse, Gs1Level, TestListItem, TestStatus } from "../../mdpp/types";
+import type { AnalysisType, ComparisonResponse, Gs1Level, SignatureStatus, TestListItem, TestStatus } from "../../mdpp/types";
 import s from "./mdpp.module.css";
 
 const LEVELS: Gs1Level[] = ["model", "variant", "batch", "item"];
@@ -278,6 +279,7 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
                     {t.verification_status && t.verification_status !== "verified" && (
                       <Chip tone="warn">{tx(`verification_${t.verification_status}`)}</Chip>
                     )}
+                    <SignatureChip status={t.signature_status} />
                   </span>
                   {t.status_message && <div className={s.sub}>{t.status_message}</div>}
                   {t.withdrawn_at && (
@@ -399,6 +401,7 @@ function ResultPanel({
   declarationPath?: string | null;
 }) {
   const tx = useT(testsText);
+  const tk = useT(keysText);
   const mdpp = useMdpp();
   const cmp = useAsync<ComparisonResponse>(
     () => mdpp.comparison(test.gs1_path, { declarationPath: declarationPath ?? undefined }),
@@ -412,7 +415,9 @@ function ResultPanel({
   if (!mine) {
     return (
       <div className={s.expandoEmpty}>
-        {test.verification_status && test.verification_status !== "verified"
+        {test.signature_status === "invalid"
+          ? tk("sigHint_invalid")
+          : test.verification_status && test.verification_status !== "verified"
           ? tx.rich("notCompared", {
               path: test.gs1_path,
               verification: tx(`verification_${test.verification_status}`),
@@ -422,6 +427,17 @@ function ResultPanel({
     );
   }
   return <Comparison comparison={mine} contextNote={note} />;
+}
+
+/** signed / not signed / signature invalid — shown wherever a result is. */
+export function SignatureChip({ status }: { status?: SignatureStatus | null }) {
+  const tk = useT(keysText);
+  if (!status) return null;
+  return (
+    <Chip tone={status === "signed" ? "ok" : status === "invalid" ? "error" : "neutral"} title={tk(`sigHint_${status}`)}>
+      {tk(`sig_${status}`)}
+    </Chip>
+  );
 }
 
 // ── withdraw ─────────────────────────────────────────────────────────────
