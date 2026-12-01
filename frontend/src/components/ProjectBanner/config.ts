@@ -1,3 +1,5 @@
+import { banner } from "../../i18n/bundles/banner";
+
 /**
  * The project-information config the Overview banner renders.
  *
@@ -5,7 +7,14 @@
  * here so the three apps cannot drift. An app passes the config (normally the
  * default) and adds at most one app-specific line of its own — see
  * `ProjectBannerProps.appNote`.
+ *
+ * The descriptive prose is written in the `banner` text bundle, in English and
+ * Dutch. This config holds the ENGLISH text (so its shape, and what importers
+ * read from it, is unchanged); `ProjectBanner` shows the same sentence in the
+ * reader's language. Names — organisations, people, technologies — and URLs
+ * are written here and are the same in every language.
  */
+const en = banner.en;
 
 export interface ProjectService {
   /** Stable key, also used to mark which service the reader is looking at. */
@@ -56,37 +65,34 @@ export interface ProjectConfig {
 export const MDPP_PROJECT: ProjectConfig = {
   name: "mDPP",
   fullName: "Molecular Digital Product Passport",
-  tagline: "A verifiable textile DPP: what a manufacturer declares, checked against what a laboratory measures.",
-  description:
-    "The mDPP project builds a Digital Product Passport for textiles in which the fibre composition an economic operator declares is compared with what a laboratory molecularly analyses. The gap between the declared and the evidenced composition is the contribution.",
+  tagline: en.tagline,
+  description: en.description,
   services: [
     {
       key: "dpp-app",
       name: "dpp-app",
-      role: "Reference DPP",
-      description:
-        "Product identity, the model → variant → batch → item hierarchy, and free-form attributes with inheritance. Agnostic of composition. One Product entity; the level is derived from the GS1 path.",
+      role: en.dppRole,
+      description: en.dppDescription,
     },
     {
       key: "mdpp-app",
       name: "mdpp-app",
-      role: "Molecular extension",
-      description:
-        "Declarations and laboratory tests/results, flat and hierarchy-agnostic, keyed by GS1 path so it attaches to any DPP. Comparisons between declared and tested composition are computed here.",
+      role: en.mdppRole,
+      description: en.mdppDescription,
     },
     {
       key: "passport-app",
       name: "passport-app",
-      role: "Concentrator / viewer",
-      description: "Merges DPP and mDPP data, applies the hierarchy when one exists, and presents declared versus tested composition across levels.",
+      role: en.passportRole,
+      description: en.passportDescription,
     },
   ],
   partners: [
-    { name: "Amsterdam University of Applied Sciences (HvA)", role: "Responsible AI Lab and Fashion Technology" },
-    { name: "HAN University of Applied Sciences", role: "Laboratory (BioCentre)" },
+    { name: "Amsterdam University of Applied Sciences (HvA)", role: en.partnerHvaRole },
+    { name: "HAN University of Applied Sciences", role: en.partnerHanRole },
   ],
   funding: {
-    text: "Funded by Regieorgaan SIA (part of NWO, the Dutch Research Council) under the call \"Digitale productpaspoorten: toepassing in de praktijk\" (Digital product passports: application in practice), co-financed by Topsector ICT. The programme supports practice-oriented research by universities of applied sciences into the adoption of digital product passports across supply chains, in the run-up to the EU Ecodesign for Sustainable Products Regulation (ESPR).",
+    text: en.fundingText,
     note: "keywords: SIA, NWO, Topsector ICT, Regieorgaan SIA, Digitale productpaspoorten, Digital product passports, Ecodesign for Sustainable Products Regulation, ESPR",
   },
   contact: {
@@ -125,17 +131,17 @@ export const MDPP_PROJECT: ProjectConfig = {
     { name: "Claire Teurlings", role: "Ketenregisseur Circulair Textiel · Textielregie" },
   ],
   standards: [
-    { name: "GS1 Digital Link & identifiers", detail: "GTIN (AI 01), lot (AI 10), serial (AI 21), GMN (AI 8013), GLN", url: "https://ref.gs1.org/standards/digital-link/" },
-    { name: "GS1 Web Vocabulary", detail: "Product and organisation terms", url: "https://ref.gs1.org/voc/" },
-    { name: "CIRPASS-2 DPP vocabulary", detail: "Core DPP terms (dpp:)", url: "https://cirpass2.eu/" },
+    { name: en.stdGs1Name, detail: en.stdGs1Detail, url: "https://ref.gs1.org/standards/digital-link/" },
+    { name: "GS1 Web Vocabulary", detail: en.stdGs1VocDetail, url: "https://ref.gs1.org/voc/" },
+    { name: en.stdCirpassName, detail: en.stdCirpassDetail, url: "https://cirpass2.eu/" },
     { name: "schema.org", detail: "Organization, Product", url: "https://schema.org/" },
-    { name: "JSON-LD 1.1", detail: "Serialisation at the API boundary", url: "https://www.w3.org/TR/json-ld11/" },
-    { name: "EU 1007/2011 textile fibre names", detail: "The legal fibre names a declaration is checked against", url: "https://eur-lex.europa.eu/eli/reg/2011/1007/oj" },
-    { name: "OpenID Connect", detail: "Sign-in, through Keycloak", url: "https://openid.net/connect/" },
+    { name: "JSON-LD 1.1", detail: en.stdJsonLdDetail, url: "https://www.w3.org/TR/json-ld11/" },
+    { name: en.stdFibreNamesName, detail: en.stdFibreNamesDetail, url: "https://eur-lex.europa.eu/eli/reg/2011/1007/oj" },
+    { name: "OpenID Connect", detail: en.stdOidcDetail, url: "https://openid.net/connect/" },
   ],
   links: [
-    { label: "OpenAPI (interactive)", href: "/docs", description: "Try the API in the browser" },
+    { label: en.linkOpenApiInteractive, href: "/docs", description: en.linkOpenApiInteractiveDescription },
     { label: "OpenAPI (JSON)", href: "/openapi.json" },
-    { label: "Shared library", href: "https://github.com/m-dpp/m-dpp-common", description: "m-dpp-common: organisation, RBAC, auth seam, admin UI" },
+    { label: en.linkSharedLibrary, href: "https://github.com/m-dpp/m-dpp-common", description: en.linkSharedLibraryDescription },
   ],
 };

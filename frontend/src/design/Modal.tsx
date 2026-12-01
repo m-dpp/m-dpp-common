@@ -1,4 +1,6 @@
 import { ReactNode, useEffect } from "react";
+import { common } from "../i18n/bundles/common";
+import { translate } from "../i18n/translate";
 import s from "./Modal.module.css";
 
 export interface ModalProps {
@@ -26,7 +28,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: ModalPro
       <div className={[s.modal, wide ? s.wide : ""].join(" ")} role="dialog" aria-modal="true">
         <div className={s.header}>
           <div className={s.title}>{title}</div>
-          <button type="button" className={s.close} onClick={onClose} aria-label="Close">
+          <button type="button" className={s.close} onClick={onClose} aria-label={translate(common, "close")}>
             ×
           </button>
         </div>

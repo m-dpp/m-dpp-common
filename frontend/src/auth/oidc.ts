@@ -18,6 +18,10 @@
  * address is rewritten, so a token is never in history, a bookmark or a log.
  */
 
+import { access } from "../i18n/bundles/access";
+import { langStore } from "../i18n/store";
+import { translate } from "../i18n/translate";
+
 export interface OidcConfig {
   /** The provider's issuer URL — what its tokens carry as `iss`. */
   issuer: string;
@@ -59,7 +63,7 @@ export function discover(issuer: string): Promise<Discovery> {
   let d = discoveries.get(base);
   if (!d) {
     d = fetch(`${base}/.well-known/openid-configuration`, { headers: { Accept: "application/json" } }).then((r) => {
-      if (!r.ok) throw new Error(`the sign-in service did not answer (HTTP ${r.status})`);
+      if (!r.ok) throw new Error(translate(access, "providerNoAnswer", { status: r.status }));
       return r.json() as Promise<Discovery>;
     });
     // a failed lookup must not be remembered: the provider may simply be starting
@@ -88,7 +92,7 @@ function random(bytes = 32): string {
 async function challengeOf(verifier: string): Promise<string> {
   // `crypto.subtle` exists only in a secure context: https, or localhost.
   if (!crypto.subtle) {
-    throw new Error("signing in needs a secure address (https, or localhost) — this page has neither");
+    throw new Error(translate(access, "needsSecureAddress"));
   }
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   return base64Url(new Uint8Array(digest));
@@ -120,6 +124,8 @@ export async function startSignIn(cfg: OidcConfig, opts: { register?: boolean; r
     code_challenge_method: "S256",
   });
   if (opts.register) params.set("prompt", "create");
+  // the provider's pages (and the mails it sends) in the language chosen here
+  params.set("ui_locales", langStore.get());
   window.location.assign(`${d.authorization_endpoint}?${params}`);
 }
 
@@ -169,10 +175,10 @@ export async function completeSignIn(cfg: OidcConfig): Promise<{ tokens: Tokens;
   window.history.replaceState(null, "", returnTo);
 
   if (!tx || q.get("state") !== tx.state) {
-    throw new Error("the sign-in did not come back as it was sent — start again");
+    throw new Error(translate(access, "signInMismatch"));
   }
   if (q.has("error")) {
-    throw new Error(q.get("error_description") ?? q.get("error") ?? "sign-in was not completed");
+    throw new Error(q.get("error_description") ?? q.get("error") ?? translate(access, "signInNotCompleted"));
   }
   const tokens = await tokenRequest(cfg, {
     grant_type: "authorization_code",
@@ -185,7 +191,7 @@ export async function completeSignIn(cfg: OidcConfig): Promise<{ tokens: Tokens;
 
 /** A new access token from the refresh token. Throws when the session is over. */
 export function refresh(cfg: OidcConfig, tokens: Tokens): Promise<Tokens> {
-  if (!tokens.refreshToken) return Promise.reject(new Error("the session cannot be renewed"));
+  if (!tokens.refreshToken) return Promise.reject(new Error(translate(access, "sessionNotRenewable")));
   return tokenRequest(cfg, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens);
 }
 

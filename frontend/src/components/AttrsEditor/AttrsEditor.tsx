@@ -5,6 +5,9 @@ import { Modal } from "../../design/Modal";
 import { Notice } from "../../design/Notice";
 import { SegmentedControl } from "../../design/SegmentedControl";
 import { Toggle } from "../../design/Toggle";
+import { attrs } from "../../i18n/bundles/attrs";
+import { common } from "../../i18n/bundles/common";
+import { useT } from "../../i18n/translate";
 import {
   AttrNode,
   ComplexType,
@@ -68,17 +71,10 @@ export interface AttrsEditorProps {
   allowCopy?: boolean;
 }
 
-const TYPE_LABEL: Record<NodeType, string> = {
-  text: "text",
-  number: "number",
-  quantity: "number + unit",
-  boolean: "boolean",
-  date: "date",
-  link: "link",
-  image: "image link",
-  object: "object",
-  list: "list",
-};
+/** The bundle key of a type's name — translated where it is rendered. */
+function typeKey<N extends NodeType>(type: N): `type_${N}` {
+  return `type_${type}`;
+}
 
 function shorten(s: string, max = 80): string {
   return s.length > max ? `${s.slice(0, max - 3)}…` : s;
@@ -93,7 +89,8 @@ function shorten(s: string, max = 80): string {
  *
  *  Exported so a host that shows one bag in several pieces (own and inherited, say) can
  *  turn the per-view buttons off (`allowCopy={false}`) and offer ONE that copies the whole. */
-export function CopyJsonButton({ getJson, className, label = "⧉ copy JSON", title = "Copy these attributes as JSON to the clipboard" }: { getJson: () => JsonObject; className?: string; label?: string; title?: string }) {
+export function CopyJsonButton({ getJson, className, label, title }: { getJson: () => JsonObject; className?: string; label?: string; title?: string }) {
+  const t = useT(attrs);
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | null>(null);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
@@ -130,8 +127,8 @@ export function CopyJsonButton({ getJson, className, label = "⧉ copy JSON", ti
   }
 
   return (
-    <button type="button" className={[s.adderBtn, className ?? ""].join(" ")} onClick={copy} title={title}>
-      {state === "copied" ? "✓ copied" : state === "failed" ? "could not copy" : label}
+    <button type="button" className={[s.adderBtn, className ?? ""].join(" ")} onClick={copy} title={title ?? t("copyJsonTitle")}>
+      {state === "copied" ? t("copied") : state === "failed" ? t("copyFailed") : label ?? t("copyJson")}
     </button>
   );
 }
@@ -141,11 +138,12 @@ export function CopyJsonButton({ getJson, className, label = "⧉ copy JSON", ti
 /** Small thumbnail for an image-link value; opens the full image in a new tab. Falls back
  *  to the URL as text when it cannot be loaded or is not a renderable source. */
 function ImageThumb({ url, size = "sm" }: { url: string; size?: "sm" | "md" }) {
+  const t = useT(attrs);
   const [broken, setBroken] = useState(false);
   const src = url.trim();
   if (!isRenderableImageSrc(src) || broken) {
     return (
-      <span className={s.imgBroken} title={broken ? "image could not be loaded" : "not an http(s) or data:image URL"}>
+      <span className={s.imgBroken} title={broken ? t("imageBroken") : t("imageNotRenderable")}>
         {shorten(src)}
       </span>
     );
@@ -193,13 +191,14 @@ function ViewValue({ node }: { node: AttrNode }) {
 }
 
 function ViewRow({ node, inList, provenance, collapsedByDefault }: { node: AttrNode; inList: boolean; provenance?: AttrProvenance; collapsedByDefault?: boolean }) {
+  const t = useT(attrs);
   const inherited = provenance?.inherited === true;
   // objects and lists fold; the summary ("object · 3") stays, so a folded node
   // still says what it holds. Remounted by the host's collapse/expand-all.
   const [open, setOpen] = useState(!collapsedByDefault);
   const keyEl = inList ? <span className={s.index}>[{node.key}]</span> : <span className={s.key}>{node.key}</span>;
   const marker = inherited ? (
-    <span className={s.source} title={`inherited from ${provenance!.source}`}>
+    <span className={s.source} title={t("inheritedFrom", { source: provenance!.source })}>
       {provenance!.label ?? provenance!.source}
     </span>
   ) : null;
@@ -208,12 +207,12 @@ function ViewRow({ node, inList, provenance, collapsedByDefault }: { node: AttrN
     return (
       <div className={[s.vrow, s.vrowComplex, inherited ? s.inherited : ""].join(" ")}>
         <div className={s.vkey}>
-          <button type="button" className={s.toggle} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Collapse" : "Expand"}>
+          <button type="button" className={s.toggle} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? t("collapse") : t("expand")}>
             {open ? "▼" : "▶"}
           </button>
           {keyEl}
           <span className={s.typeHint}>
-            {TYPE_LABEL[node.type]} · {node.children.length}
+            {t(typeKey(node.type))} · {node.children.length}
           </span>
           {marker}
         </div>
@@ -251,22 +250,23 @@ interface EditCtx {
 }
 
 function Adders({ parentId, ctx, root, onImport, getJson }: { parentId: string | null; ctx: EditCtx; root?: boolean; onImport?: () => void; getJson?: () => JsonObject }) {
+  const t = useT(attrs);
   return (
     <div className={[s.adders, root ? s.rootAdders : ""].join(" ")}>
       <button type="button" className={s.adderBtn} onClick={() => ctx.onAdd(parentId, "text")}>
-        ＋ field
+        {t("addField")}
       </button>
       <button type="button" className={s.adderBtn} onClick={() => ctx.onAdd(parentId, "object")}>
-        ＋ object
+        {t("addObject")}
       </button>
       <button type="button" className={s.adderBtn} onClick={() => ctx.onAdd(parentId, "list")}>
-        ＋ list
+        {t("addList")}
       </button>
       {(onImport || getJson) && <span className={s.spacer} />}
       {getJson && <CopyJsonButton getJson={getJson} />}
       {onImport && (
-        <button type="button" className={s.adderBtn} onClick={onImport} title="Paste a JSON object; its keys are merged into the attributes">
-          ⤓ import JSON
+        <button type="button" className={s.adderBtn} onClick={onImport} title={t("importJsonTitle")}>
+          {t("importJson")}
         </button>
       )}
     </div>
@@ -274,6 +274,7 @@ function Adders({ parentId, ctx, root, onImport, getJson }: { parentId: string |
 }
 
 function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabled?: boolean; onValue: (v: AttrNode["value"]) => void; onUnit: (u: string) => void }) {
+  const t = useT(attrs);
   switch (node.type) {
     case "number":
       return (
@@ -284,7 +285,7 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
           disabled={disabled}
           value={node.value === null || node.value === undefined ? "" : String(node.value)}
           onChange={(e) => onValue(e.target.value === "" ? null : Number(e.target.value))}
-          placeholder="number"
+          placeholder={t("numberPlaceholder")}
         />
       );
     case "quantity":
@@ -297,7 +298,7 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
             disabled={disabled}
             value={node.value === null || node.value === undefined ? "" : String(node.value)}
             onChange={(e) => onValue(e.target.value === "" ? null : Number(e.target.value))}
-            placeholder="number"
+            placeholder={t("numberPlaceholder")}
           />
           <Input
             size_="sm"
@@ -305,9 +306,9 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
             disabled={disabled}
             value={node.unit ?? ""}
             onChange={(e) => onUnit(e.target.value)}
-            placeholder="unit"
-            title="Unit of measure (cm, kg, gsm, %…). Stored as {value, unit}; leave it empty for a bare number."
-            aria-label="unit"
+            placeholder={t("unitPlaceholder")}
+            title={t("unitTitle")}
+            aria-label={t("unitPlaceholder")}
           />
         </div>
       );
@@ -323,10 +324,10 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
       const url = typeof node.value === "string" ? node.value : "";
       return (
         <div className={s.imgEdit}>
-          <Input size_="sm" type="url" mono disabled={disabled} value={url} placeholder="https://…" onChange={(e) => onValue(e.target.value)} title="Stored as a plain URL string; shown as a link that opens in a new tab. The attribute's name is the link's label." />
+          <Input size_="sm" type="url" mono disabled={disabled} value={url} placeholder="https://…" onChange={(e) => onValue(e.target.value)} title={t("linkTitle")} />
           {isHttpUrl(url) && (
-            <a href={url.trim()} target="_blank" rel="noreferrer noopener" className={s.openLink} title="Open in a new tab">
-              open ↗
+            <a href={url.trim()} target="_blank" rel="noreferrer noopener" className={s.openLink} title={t("openTitle")}>
+              {t("open")}
             </a>
           )}
         </div>
@@ -336,13 +337,13 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
       const url = typeof node.value === "string" ? node.value : "";
       return (
         <div className={s.imgEdit}>
-          <Input size_="sm" type="url" mono disabled={disabled} value={url} placeholder="https://…/photo.jpg" onChange={(e) => onValue(e.target.value)} title="Stored as a plain URL string; recognised as an image by its extension (.png .jpg .webp …), by an fm=/format= query parameter, or as a data:image URI" />
+          <Input size_="sm" type="url" mono disabled={disabled} value={url} placeholder="https://…/photo.jpg" onChange={(e) => onValue(e.target.value)} title={t("imageTitle")} />
           {url.trim() && <ImageThumb url={url} />}
         </div>
       );
     }
     default:
-      return <Input size_="sm" disabled={disabled} value={node.value === null || node.value === undefined ? "" : String(node.value)} onChange={(e) => onValue(e.target.value)} placeholder="value" />;
+      return <Input size_="sm" disabled={disabled} value={node.value === null || node.value === undefined ? "" : String(node.value)} onChange={(e) => onValue(e.target.value)} placeholder={t("valuePlaceholder")} />;
   }
 }
 
@@ -361,12 +362,14 @@ function EditRow({
   ctx: EditCtx;
   provenance?: AttrProvenance;
 }) {
+  const t = useT(attrs);
+  const tc = useT(common);
   const complex = isComplex(node.type);
   const dups = complex && node.type === "object" ? duplicateKeys(node.children) : new Set<string>();
   const row = (
     <div className={[s.erow, readOnly ? s.readonly : ""].join(" ")}>
       {complex ? (
-        <button type="button" className={s.toggle} onClick={() => ctx.onToggle(node.id)} aria-label={node.collapsed ? "Expand" : "Collapse"}>
+        <button type="button" className={s.toggle} onClick={() => ctx.onToggle(node.id)} aria-label={node.collapsed ? t("expand") : t("collapse")}>
           {node.collapsed ? "▶" : "▼"}
         </button>
       ) : (
@@ -375,25 +378,22 @@ function EditRow({
       {inList ? (
         <span className={s.indexBox}>[{node.key}]</span>
       ) : (
-        <Input size_="sm" mono className={dup ? s.dup : undefined} disabled={readOnly} value={node.key} placeholder="name" onChange={(e) => ctx.onKey(node.id, e.target.value)} title={dup ? "Duplicate name — the last one wins" : undefined} />
+        <Input size_="sm" mono className={dup ? s.dup : undefined} disabled={readOnly} value={node.key} placeholder={t("namePlaceholder")} onChange={(e) => ctx.onKey(node.id, e.target.value)} title={dup ? t("duplicateName") : undefined} />
       )}
-      <Select size_="sm" disabled={readOnly} value={node.type} onChange={(e) => ctx.onType(node.id, e.target.value as NodeType)} options={NODE_TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))} aria-label="type" />
+      <Select size_="sm" disabled={readOnly} value={node.type} onChange={(e) => ctx.onType(node.id, e.target.value as NodeType)} options={NODE_TYPES.map((nt) => ({ value: nt, label: t(typeKey(nt)) }))} aria-label={t("typeLabel")} />
       {complex ? (
         <span className={s.summary}>
-          <span>
-            {node.children.length} {node.type === "list" ? "item" : "field"}
-            {node.children.length === 1 ? "" : "s"}
-          </span>
+          <span>{t.n(node.type === "list" ? "items" : "fields", node.children.length)}</span>
         </span>
       ) : (
         <LeafInput node={node} disabled={readOnly} onValue={(v) => ctx.onValue(node.id, v)} onUnit={(u) => ctx.onUnit(node.id, u)} />
       )}
-      <button type="button" className={s.remove} disabled={readOnly} onClick={() => ctx.onRemove(node.id)} aria-label="Remove" title={complex ? "Remove (and its children)" : "Remove"}>
+      <button type="button" className={s.remove} disabled={readOnly} onClick={() => ctx.onRemove(node.id)} aria-label={tc("remove")} title={complex ? t("removeWithChildren") : tc("remove")}>
         ×
       </button>
       {provenance?.inherited && (
         <div className={[s.provEdit, "mdpp-xs", "mdpp-muted"].join(" ")}>
-          Inherited from {provenance.label ?? provenance.source}. Editing it here sets an own value that overrides the inherited one.
+          {t("inheritedEditHint", { source: provenance.label ?? provenance.source })}
         </div>
       )}
     </div>
@@ -423,6 +423,8 @@ type ImportMode = "merge" | "replace";
 /** Paste a JSON object. Types are inferred from the values exactly as they are for stored
  *  data, so a URL becomes a link, an image URL an image, `{value, unit}` a quantity. */
 function ImportModal({ open, onClose, onApply, currentKeys }: { open: boolean; onClose: () => void; onApply: (obj: Record<string, unknown>, mode: ImportMode) => void; currentKeys: string[] }) {
+  const t = useT(attrs);
+  const tc = useT(common);
   const [text, setText] = useState("");
   const [mode, setMode] = useState<ImportMode>("merge");
   const [err, setErr] = useState<string | null>(null);
@@ -459,14 +461,14 @@ function ImportModal({ open, onClose, onApply, currentKeys }: { open: boolean; o
       open={open}
       onClose={onClose}
       wide
-      title="Import JSON"
+      title={t("importTitle")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button variant="primary" disabled={!preview || !!preview.error} onClick={apply}>
-            {mode === "replace" ? "Replace attributes" : `Merge ${preview?.keys.length ?? 0} key${preview?.keys.length === 1 ? "" : "s"}`}
+            {mode === "replace" ? t("replaceAttributes") : t.n("mergeKeys", preview?.keys.length ?? 0)}
           </Button>
         </>
       }
@@ -487,23 +489,24 @@ function ImportModal({ open, onClose, onApply, currentKeys }: { open: boolean; o
             value={mode}
             onChange={setMode}
             options={[
-              { value: "merge", label: "Merge" },
-              { value: "replace", label: "Replace all" },
+              { value: "merge", label: t("modeMerge") },
+              { value: "replace", label: t("modeReplace") },
             ]}
-            aria-label="Import mode"
+            aria-label={t("importMode")}
           />
           <span className="mdpp-muted mdpp-xs">
             {mode === "merge"
-              ? "Pasted keys are set; a key that already exists is overwritten, every other attribute is left as it is."
-              : "The current attributes are discarded and the pasted object is used instead."}
+              ? t("mergeHint")
+              : t("replaceHint")}
           </span>
         </div>
         {(err || preview?.error) && <Notice tone="error">{err ?? preview?.error}</Notice>}
         {preview && !preview.error && (
           <span className="mdpp-muted mdpp-xs">
-            {preview.keys.length} key{preview.keys.length === 1 ? "" : "s"}
-            {mode === "merge" && preview.replaced.length > 0 && <> · overwrites {preview.replaced.join(", ")}</>}
-            . URLs become links, image URLs image links, <code>{"{value, unit}"}</code> a number with a unit, <code>YYYY-MM-DD</code> a date.
+            {mode === "merge" && preview.replaced.length > 0
+              ? t.n("previewKeysOverwrites", preview.keys.length, { keys: preview.replaced.join(", ") })
+              : t.n("previewKeys", preview.keys.length)}{" "}
+            {t.rich("inferenceHint")}
           </span>
         )}
       </div>
@@ -520,12 +523,14 @@ export function AttrsEditor({
   readOnlyKeys,
   hiddenKeys,
   provenance,
-  emptyText = "No attributes",
+  emptyText,
   compact,
   collapsedByDefault,
   allowImport = true,
   allowCopy = true,
 }: AttrsEditorProps) {
+  const t = useT(attrs);
+  const empty = emptyText ?? t("empty");
   const hidden = useMemo(() => new Set(hiddenKeys ?? []), [hiddenKeys]);
   const readOnly = useMemo(() => new Set(readOnlyKeys ?? []), [readOnlyKeys]);
 
@@ -607,7 +612,7 @@ export function AttrsEditor({
     return (
       <div className={[s.root, compact ? s.compact : ""].join(" ")}>
         {viewNodes.length === 0 ? (
-          <div className={s.empty}>{emptyText}</div>
+          <div className={s.empty}>{empty}</div>
         ) : (
           <>
             {/* collapse/expand-all works by remounting the rows with a new default:
@@ -617,11 +622,11 @@ export function AttrsEditor({
               <div className={s.viewTools}>
                 {foldable && (
                   <>
-                    <button type="button" className={s.adderBtn} onClick={() => setFold((f) => ({ collapsed: true, epoch: f.epoch + 1 }))} title="Fold every object and list">
-                      ⊟ collapse all
+                    <button type="button" className={s.adderBtn} onClick={() => setFold((f) => ({ collapsed: true, epoch: f.epoch + 1 }))} title={t("collapseAllTitle")}>
+                      {t("collapseAll")}
                     </button>
-                    <button type="button" className={s.adderBtn} onClick={() => setFold((f) => ({ collapsed: false, epoch: f.epoch + 1 }))} title="Unfold every object and list">
-                      ⊞ expand all
+                    <button type="button" className={s.adderBtn} onClick={() => setFold((f) => ({ collapsed: false, epoch: f.epoch + 1 }))} title={t("expandAllTitle")}>
+                      {t("expandAll")}
                     </button>
                   </>
                 )}
@@ -637,7 +642,7 @@ export function AttrsEditor({
   const dups = duplicateKeys(nodes);
   return (
     <div className={s.root}>
-      {nodes.length === 0 && <div className={s.empty}>{emptyText}</div>}
+      {nodes.length === 0 && <div className={s.empty}>{empty}</div>}
       {nodes.map((n) => (
         <EditRow key={n.id} node={n} inList={false} dup={dups.has(n.key.trim())} readOnly={readOnly.has(n.key)} ctx={ctx} provenance={provenance?.[n.key]} />
       ))}
@@ -646,11 +651,11 @@ export function AttrsEditor({
       <Modal
         open={pendingType !== null}
         onClose={() => setPendingType(null)}
-        title="Change type and discard children?"
+        title={t("discardTitle")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setPendingType(null)}>
-              Keep as is
+              {t("keepAsIs")}
             </Button>
             <Button
               variant="primary"
@@ -659,13 +664,13 @@ export function AttrsEditor({
                 setPendingType(null);
               }}
             >
-              Change to {pendingType ? TYPE_LABEL[pendingType.to] : ""}
+              {t("changeTo", { type: pendingType ? t(typeKey(pendingType.to)) : "" })}
             </Button>
           </>
         }
       >
         <p>
-          This node contains {pendingType?.count} nested value{pendingType?.count === 1 ? "" : "s"}. Changing it to a {pendingType ? TYPE_LABEL[pendingType.to] : ""} removes all of them.
+          {t.n("discardBody", pendingType?.count ?? 0, { type: pendingType ? t(typeKey(pendingType.to)) : "" })}
         </p>
       </Modal>
     </div>

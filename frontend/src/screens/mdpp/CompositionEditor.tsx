@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import { Button } from "../../design/Button";
 import { Chip } from "../../design/Chip";
 import { Input, Select } from "../../design/Field";
+import { common } from "../../i18n/bundles/common";
+import { declarations } from "../../i18n/bundles/declarations";
+import { useT } from "../../i18n/translate";
 import type { FibreNode } from "../../mdpp/types";
 import s from "./mdpp.module.css";
 
@@ -31,6 +34,8 @@ export interface CompositionEditorProps {
 }
 
 export function CompositionEditor({ rows, onChange, fibres, disabled }: CompositionEditorProps) {
+  const t = useT(declarations);
+  const tc = useT(common);
   const options = useMemo(
     () => [...(fibres ?? [])].sort((a, b) => a.label.localeCompare(b.label)),
     [fibres],
@@ -52,13 +57,13 @@ export function CompositionEditor({ rows, onChange, fibres, disabled }: Composit
             value={row.fibre}
             disabled={disabled}
             onChange={(e) => set(i, { fibre: e.target.value })}
-            aria-label={`Fibre ${i + 1}`}
+            aria-label={t("fibreN", { n: i + 1 })}
           >
-            <option value="">Select a fibre…</option>
+            <option value="">{t("selectFibre")}</option>
             {options.map((f) => (
               <option key={f.slug} value={f.slug}>
                 {f.label}
-                {f.legal_name ? "  (legal name)" : ""}
+                {f.legal_name ? `  ${t("legalNameSuffix")}` : ""}
               </option>
             ))}
           </Select>
@@ -70,7 +75,7 @@ export function CompositionEditor({ rows, onChange, fibres, disabled }: Composit
             value={row.percentage}
             disabled={disabled}
             onChange={(e) => set(i, { percentage: e.target.value })}
-            aria-label={`Percentage ${i + 1}`}
+            aria-label={t("percentageN", { n: i + 1 })}
           />
           <span className={s.pct}>%</span>
           <Button
@@ -78,19 +83,19 @@ export function CompositionEditor({ rows, onChange, fibres, disabled }: Composit
             variant="ghost"
             disabled={disabled || rows.length === 1}
             onClick={() => onChange(rows.filter((_, j) => j !== i))}
-            aria-label={`Remove fibre ${i + 1}`}
+            aria-label={t("removeFibreN", { n: i + 1 })}
           >
-            Remove
+            {tc("remove")}
           </Button>
         </div>
       ))}
 
       <div className={s.compositionFoot}>
         <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onChange([...rows, { fibre: "", percentage: "" }])}>
-          Add fibre
+          {t("addFibre")}
         </Button>
         <span className={s.total}>
-          total{" "}
+          {t("total")}{" "}
           <Chip tone={Math.abs(total - 100) < 0.001 ? "ok" : "neutral"}>
             {Number(total.toFixed(3))}%
           </Chip>

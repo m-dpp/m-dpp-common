@@ -10,6 +10,9 @@ import { Notice } from "../../design/Notice";
 import { DataTable, type Column } from "../../design/Table";
 import { errorMessage, useAsync } from "../../hooks/useAsync";
 import { useOrganisationsWithRole } from "../../hooks/useOrganisationsWithRole";
+import { common } from "../../i18n/bundles/common";
+import { declarations } from "../../i18n/bundles/declarations";
+import { useT } from "../../i18n/translate";
 import { useMdpp } from "../../mdpp/context";
 import type { DeclarationListItem, Gs1Level } from "../../mdpp/types";
 import { CompositionEditor, type CompositionRow, toComponents } from "./CompositionEditor";
@@ -30,6 +33,8 @@ export interface DeclarationsProps {
 }
 
 export function Declarations({ pathScope = null, resourceType = "declarations" }: DeclarationsProps) {
+  const t = useT(declarations);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const { can, principal } = usePrincipal();
 
@@ -98,7 +103,7 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
         : [
             {
               key: "path",
-              header: "GS1 path",
+              header: t("gs1Path"),
               render: (d: DeclarationListItem) => (
                 <div className={s.pathCell}>
                   <span className={s.path}>{d.gs1_path}</span>
@@ -107,16 +112,16 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
             } as Column<DeclarationListItem>,
             {
               key: "level",
-              header: "Level",
-              render: (d: DeclarationListItem) => (d.level ? <Tag>{d.level}</Tag> : <span className={s.sub}>—</span>),
+              header: t("level"),
+              render: (d: DeclarationListItem) => (d.level ? <Tag>{t(`level_${d.level}`)}</Tag> : <span className={s.sub}>—</span>),
             } as Column<DeclarationListItem>,
           ]),
       {
         key: "composition",
-        header: "Declared composition",
+        header: t("declaredComposition"),
         render: (d) => (
           <div className={s.slugs}>
-            {d.components.length === 0 && <span className={s.sub}>none</span>}
+            {d.components.length === 0 && <span className={s.sub}>{tc("none")}</span>}
             {d.components.map((c) => (
               <Chip key={c.slug}>
                 {c.slug} {Number(c.percentage.toFixed(3))}%
@@ -127,12 +132,12 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
       },
       {
         key: "version",
-        header: "Version",
+        header: t("version"),
         render: (d) => (
           <span className="mdpp-row" style={{ gap: 6 }}>
             v{d.version}
-            {d.is_current && <Chip tone="ok" dot>current</Chip>}
-            {d.withdrawn_at && <Chip tone="warn">withdrawn</Chip>}
+            {d.is_current && <Chip tone="ok" dot>{t("current")}</Chip>}
+            {d.withdrawn_at && <Chip tone="warn">{t("withdrawn")}</Chip>}
           </span>
         ),
       },
@@ -148,48 +153,48 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
               disabled={busy === d.id}
               title={
                 d.is_current
-                  ? "Withdraw this version — the previous one becomes current again"
-                  : "Withdraw this version"
+                  ? t("withdrawCurrentVersion")
+                  : t("withdrawVersion")
               }
               onClick={() => void withdraw(d)}
             >
-              {busy === d.id ? "Withdrawing…" : "Withdraw"}
+              {busy === d.id ? t("withdrawing") : t("withdraw")}
             </Button>
           ) : null,
       },
       {
         key: "by",
-        header: "Declared by",
+        header: t("declaredBy"),
         render: (d) => (
           <div className={s.pathCell}>
             <span>{d.declared_by_name ?? d.declared_by}</span>
             <span className={s.sub}>
-              {d.reason}
-              {d.declared_at ? ` · ${new Date(d.declared_at).toLocaleDateString()}` : ""}
+              {t(`reason_${d.reason}`)}
+              {d.declared_at ? ` · ${new Date(d.declared_at).toLocaleDateString(t.locale)}` : ""}
             </span>
           </div>
         ),
       },
     ],
-    [pathScope, mayWithdraw, busy],
+    [pathScope, mayWithdraw, busy, t, tc],
   );
 
   return (
     <>
       <Card>
         <CardHeader
-          title={pathScope ? "Declarations" : "Declarations"}
+          title={t("title")}
           subtitle={
             pathScope
-              ? `version history for ${pathScope}`
+              ? t("versionHistoryFor", { path: pathScope })
               : list.data
-                ? `${items.length} shown · ${list.data.total} total`
+                ? t("shownOfTotal", { shown: items.length, total: list.data.total })
                 : undefined
           }
           actions={
             mayCreate && (
               <Button size="sm" onClick={() => setCreating(true)}>
-                {pathScope ? "New version" : "Declare composition"}
+                {pathScope ? t("newVersion") : t("declareComposition")}
               </Button>
             )
           }
@@ -199,32 +204,32 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
             <div className={s.toolbar}>
               <div className={s.grow}>
                 <LabelledInput
-                  label="GS1 path starts with"
+                  label={t("gs1PathStartsWith")}
                   placeholder="01/08718036001015"
                   value={prefix}
                   onChange={(e) => setPrefix(e.target.value)}
                 />
               </div>
-              <LabelledSelect label="Level" value={level} onChange={(e) => setLevel(e.target.value as Gs1Level | "")}>
-                <option value="">Any level</option>
+              <LabelledSelect label={t("level")} value={level} onChange={(e) => setLevel(e.target.value as Gs1Level | "")}>
+                <option value="">{t("anyLevel")}</option>
                 {LEVELS.map((l) => (
-                  <option key={l} value={l}>{l}</option>
+                  <option key={l} value={l}>{t(`level_${l}`)}</option>
                 ))}
               </LabelledSelect>
-              <LabelledSelect label="Declared by" value={declaredBy} onChange={(e) => setDeclaredBy(e.target.value)}>
-                <option value="">Any organisation</option>
+              <LabelledSelect label={t("declaredBy")} value={declaredBy} onChange={(e) => setDeclaredBy(e.target.value)}>
+                <option value="">{t("anyOrganisation")}</option>
                 {declarers.map((o) => (
                   <option key={o.id} value={o.id}>{o.name}</option>
                 ))}
               </LabelledSelect>
-              <LabelledSelect label="Versions" value={versions} onChange={(e) => setVersions(e.target.value as Versions)}>
-                <option value="current">Current only</option>
-                <option value="all">All versions</option>
-                <option value="withdrawn">All, including withdrawn</option>
+              <LabelledSelect label={t("versions")} value={versions} onChange={(e) => setVersions(e.target.value as Versions)}>
+                <option value="current">{t("versionsCurrent")}</option>
+                <option value="all">{t("versionsAll")}</option>
+                <option value="withdrawn">{t("versionsWithdrawn")}</option>
               </LabelledSelect>
               {(prefix || level || declaredBy || !currentOnly) && (
                 <Button size="sm" variant="ghost" onClick={() => { setPrefix(""); setLevel(""); setDeclaredBy(""); setVersions("current"); }}>
-                  Clear filters
+                  {t("clearFilters")}
                 </Button>
               )}
             </div>
@@ -246,14 +251,14 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
             onRowClick={pathScope ? undefined : (d) => setSelected(d.gs1_path)}
             empty={
               list.loading ? (
-                <EmptyState title="Loading…" />
+                <EmptyState title={tc("loading")} />
               ) : (
                 <EmptyState
-                  title="No declarations"
+                  title={t("empty")}
                   description={
                     effectivePrefix
-                      ? "Nothing on this identifier yet."
-                      : "Declared compositions appear here once an operator records one."
+                      ? t("emptyOnIdentifier")
+                      : t("emptyUnscoped")
                   }
                 />
               )
@@ -293,15 +298,16 @@ export interface DeclareCompositionProps {
 export function DeclareComposition({
   gs1Path,
   onDeclared,
-  label = "Declare composition here",
+  label,
   resourceType = "declarations",
 }: DeclareCompositionProps) {
+  const t = useT(declarations);
   const { can } = usePrincipal();
   const [open, setOpen] = useState(false);
   if (!can(resourceType, "create")) return null;
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>{label}</Button>
+      <Button size="sm" onClick={() => setOpen(true)}>{label ?? t("declareCompositionHere")}</Button>
       {open && (
         <NewVersionModal
           gs1Path={gs1Path}
@@ -315,12 +321,8 @@ export function DeclareComposition({
 
 // ── new version ──────────────────────────────────────────────────────────
 
-const REASONS = [
-  { value: "initial", label: "Initial — the first declaration for this identifier" },
-  { value: "correction", label: "Correction — the previous version was wrong" },
-  { value: "spec_change", label: "Spec change — the product itself changed" },
-  { value: "post_test", label: "Post-test — revised after a laboratory result" },
-] as const;
+// The values the API takes; their explanations are `reasonLong_<value>` in the bundle.
+const REASONS = ["initial", "correction", "spec_change", "post_test"] as const;
 
 function NewVersionModal({
   gs1Path,
@@ -334,12 +336,14 @@ function NewVersionModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const t = useT(declarations);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const fibres = useAsync(() => mdpp.listFibreNodes(), [mdpp]);
   const [path, setPath] = useState(gs1Path);
   const pathFixed = Boolean(gs1Path);
   const [rows, setRows] = useState<CompositionRow[]>([{ fibre: "", percentage: "" }]);
-  const [reason, setReason] = useState<(typeof REASONS)[number]["value"]>("initial");
+  const [reason, setReason] = useState<(typeof REASONS)[number]>("initial");
   // Who declares is NOT a choice: it is the organisation you are acting for.
   // A picker of economic operators would offer options the service refuses,
   // because you may only declare as an organisation you represent.
@@ -366,50 +370,45 @@ function NewVersionModal({
   return (
     <Modal
       open
-      title="New declaration version"
+      title={t("newVersionTitle")}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
           <Button onClick={save} disabled={saving || components.length === 0 || !declaringOrg || !path.trim()}>
-            {saving ? "Saving…" : "Create version"}
+            {saving ? t("saving") : t("createVersion")}
           </Button>
         </>
       }
     >
       <div className={s.detailGrid}>
         <Notice tone="info">
-          A declaration is never edited — this records a <strong>new version</strong> and makes it
-          current. Earlier versions stay readable, and any test already taken is still compared
-          against the version that was current when it was requested.
+          {t.rich("neverEdited")}
         </Notice>
 
         <LabelledInput
-          label="GS1 path"
+          label={t("gs1Path")}
           value={path}
           readOnly={pathFixed}
           onChange={(e) => setPath(e.target.value)}
           placeholder="01/08718036001015/10/LOT-2026-BB-001"
-          hint={pathFixed ? undefined : "The identifier this composition is declared for. A first declaration creates version 1."}
+          hint={pathFixed ? undefined : t("gs1PathHint")}
         />
-        <Field label="Declared by">
+        <Field label={t("declaredBy")}>
           {declaringOrg ? (
             <div className={s.declaringOrg}>
               <strong>{declaringOrg.name}</strong>
-              <span>
-                the organisation you are acting for — switch organisation to declare as another
-              </span>
+              <span>{t("declaringOrgNote")}</span>
             </div>
           ) : (
             <Notice tone="warn">
-              You are not acting for an organisation, so there is nobody to declare this
-              composition. Choose one in the “acting as” switcher.
+              {t("noDeclaringOrg")}
             </Notice>
           )}
         </Field>
-        <LabelledSelect label="Reason" value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
+        <LabelledSelect label={t("reason")} value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
           {REASONS.map((r) => (
-            <option key={r.value} value={r.value}>{r.label}</option>
+            <option key={r} value={r}>{t(`reasonLong_${r}`)}</option>
           ))}
         </LabelledSelect>
 

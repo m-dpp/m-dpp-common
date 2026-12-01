@@ -3,6 +3,8 @@ import { usePrincipal } from "../api/principal";
 import type { Role } from "../api/types";
 import { Chip } from "../design/Chip";
 import { Select } from "../design/Field";
+import { access } from "../i18n/bundles/access";
+import { useT } from "../i18n/translate";
 import s from "./ActingAsSwitcher.module.css";
 
 export interface ActingAsSwitcherProps {
@@ -25,13 +27,14 @@ export interface ActingAsSwitcherProps {
  * seeded subjects, with no proof asked. That half is gone; everyone signs in.)
  */
 export function ActingAsSwitcher({ roles }: ActingAsSwitcherProps) {
+  const t = useT(access);
   const [actingOrg, setActingOrg] = useActingOrganisation();
   const { principal, loading, error } = usePrincipal();
 
   const label = (n: string) => roles?.find((r) => r.name === n)?.label ?? n;
   const choices = principal?.organisations ?? [];
   const who =
-    principal?.subject?.display_name || principal?.account?.name || principal?.subject?.email || principal?.account?.email || "Not signed in";
+    principal?.subject?.display_name || principal?.account?.name || principal?.subject?.email || principal?.account?.email || t("notSignedIn");
 
   return (
     <div className={s.box} data-testid="acting-as">
@@ -39,11 +42,11 @@ export function ActingAsSwitcher({ roles }: ActingAsSwitcherProps) {
         <div className={s.name}>{loading && !principal ? "…" : who}</div>
         {principal?.organisation ? (
           <div className={s.org}>
-            acting for {principal.organisation.name}
-            {principal.is_org_admin && <span className={s.orgAdmin}> · org admin</span>}
+            {t("actingFor", { org: principal.organisation.name })}
+            {principal.is_org_admin && <span className={s.orgAdmin}> · {t("orgAdmin")}</span>}
           </div>
         ) : (
-          <div className={s.org}>no organisation</div>
+          <div className={s.org}>{t("noOrganisation")}</div>
         )}
       </div>
 
@@ -51,19 +54,19 @@ export function ActingAsSwitcher({ roles }: ActingAsSwitcherProps) {
       {choices.length > 1 && (
         <>
           <div className={s.label}>
-            <span>On behalf of</span>
+            <span>{t("onBehalfOf")}</span>
           </div>
           <Select
             size_="sm"
             value={principal?.organisation?.id ?? actingOrg ?? ""}
             onChange={(e) => setActingOrg(e.target.value || null)}
-            aria-label="Act on behalf of organisation"
+            aria-label={t("onBehalfOfAria")}
           >
-            {!principal?.organisation && <option value="">— choose an organisation —</option>}
+            {!principal?.organisation && <option value="">{t("chooseOrganisation")}</option>}
             {choices.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
-                {o.is_org_admin ? "  (admin)" : ""}
+                {o.is_org_admin ? `  ${t("adminSuffix")}` : ""}
               </option>
             ))}
           </Select>

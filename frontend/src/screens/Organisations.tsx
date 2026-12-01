@@ -16,6 +16,9 @@ import { Notice } from "../design/Notice";
 import { DataTable } from "../design/Table";
 import { Toggle } from "../design/Toggle";
 import { errorMessage, useAsync } from "../hooks/useAsync";
+import { common } from "../i18n/bundles/common";
+import { organisations as organisationsText } from "../i18n/bundles/organisations";
+import { useT } from "../i18n/translate";
 import s from "./Organisations.module.css";
 
 /** Identifier schemes an organisation may (optionally) carry, stored in `attrs[scheme]`. */
@@ -49,6 +52,8 @@ export interface OrganisationsProps {
 }
 
 export function Organisations({ resourceType = "organisations", rolesResourceType = "rbac", initialSelectedId = null }: OrganisationsProps) {
+  const t = useT(organisationsText);
+  const tc = useT(common);
   const api = useIdentity();
   const { can, refresh: refreshPrincipal } = usePrincipal();
   const orgs = useAsync(() => api.listOrganisations({ includeRemoved: true }), [api]);
@@ -77,12 +82,12 @@ export function Organisations({ resourceType = "organisations", rolesResourceTyp
     <div className={[s.grid, selected ? s.withDetail : ""].join(" ")}>
       <Card>
         <CardHeader
-          title="Organisations"
+          title={t("title")}
           subtitle={orgs.data ? `${orgs.data.length}` : undefined}
           actions={
             can(resourceType, "create") && (
               <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-                ＋ New organisation
+                {t("newOrganisation")}
               </Button>
             )
           }
@@ -98,27 +103,27 @@ export function Organisations({ resourceType = "organisations", rolesResourceTyp
             rowKey={(o) => o.id}
             selectedKey={selectedId}
             onRowClick={(o) => setSelectedId(o.id === selectedId ? null : o.id)}
-            empty={<EmptyState compact title={orgs.loading ? "Loading…" : "No organisations yet"} description="Create the parties of the supply chain: operators, laboratories, authorities, recyclers." />}
+            empty={<EmptyState compact title={orgs.loading ? tc("loading") : t("empty")} description={t("emptyDescription")} />}
             columns={[
               {
                 key: "name",
-                header: "Name",
+                header: t("name"),
                 render: (o) => (
                   <span className={["mdpp-row", o.removed_at ? s.inactive : ""].join(" ")}>
                     <strong>{o.name}</strong>
                     {o.is_platform && (
-                      <Chip tone="accent" title="Governs this installation; owns no products, tests or declarations">
-                        platform
+                      <Chip tone="accent" title={t("platformHint")}>
+                        {t("platform")}
                       </Chip>
                     )}
-                    {o.removed_at && <Chip tone="warn">inactive</Chip>}
+                    {o.removed_at && <Chip tone="warn">{t("inactive")}</Chip>}
                   </span>
                 ),
               },
-              { key: "roles", header: "Roles", render: (o) => <RoleChips names={rolesOf(o.id).map((r) => r.role_name)} roles={roles.data} /> },
+              { key: "roles", header: t("roles"), render: (o) => <RoleChips names={rolesOf(o.id).map((r) => r.role_name)} roles={roles.data} /> },
               {
                 key: "identifier",
-                header: "Identifier",
+                header: t("identifier"),
                 render: (o) => {
                   const id = organisationIdentifier(o);
                   return id ? (
@@ -127,18 +132,18 @@ export function Organisations({ resourceType = "organisations", rolesResourceTyp
                       <code>{id.value}</code>
                     </span>
                   ) : (
-                    <span className="mdpp-faint">none</span>
+                    <span className="mdpp-faint">{tc("none")}</span>
                   );
                 },
               },
-              { key: "users", header: "Linked users", align: "right", render: (o) => <span className="mdpp-muted">{linkedUsers(o.id)}</span> },
+              { key: "users", header: t("linkedUsers"), align: "right", render: (o) => <span className="mdpp-muted">{linkedUsers(o.id)}</span> },
               {
                 key: "action",
                 header: "",
                 align: "right",
                 render: (o) => (
                   <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedId(o.id); }}>
-                    Open
+                    {t("open")}
                   </Button>
                 ),
               },
@@ -190,6 +195,8 @@ interface DetailProps {
 }
 
 function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, canDelete, canAssignRoles, onClose, onChanged }: DetailProps) {
+  const t = useT(organisationsText);
+  const tc = useT(common);
   const api = useIdentity();
   // Deactivating the organisation you act through makes your next request
   // anonymous. The identity service refuses it; the button says so first.
@@ -257,24 +264,24 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
     <Card>
       <CardHeader
         title={org.name}
-        subtitle={active ? undefined : "inactive"}
+        subtitle={active ? undefined : t("inactive")}
         actions={
           <>
             {canUpdate && (
               <Toggle
                 checked={active}
                 disabled={busy}
-                label={active ? "Active" : "Inactive"}
+                label={active ? t("toggleActive") : t("toggleInactive")}
                 onChange={(v) => run(() => api.updateOrganisation(org.id, { active: v }))}
-                title="Deactivate hides the organisation from lists; it can be reactivated here."
+                title={t("toggleHint")}
               />
             )}
             {canUpdate && !editing && active && (
               <Button size="sm" onClick={() => setEditing(true)}>
-                Edit
+                {tc("edit")}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close">
+            <Button size="sm" variant="ghost" onClick={onClose} aria-label={tc("close")}>
               ×
             </Button>
           </>
@@ -285,17 +292,17 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
 
         {editing ? (
           <div className={s.form}>
-            <LabelledInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-            <Field label="Identifier" hint="Optional. A laboratory may have none.">
+            <LabelledInput label={t("name")} value={name} onChange={(e) => setName(e.target.value)} required />
+            <Field label={t("identifier")} hint={t("identifierHintEdit")}>
               <div className={s.two}>
-                <Select value={scheme} onChange={(e) => setScheme(e.target.value as Scheme | "")} options={[{ value: "", label: "none" }, ...IDENTIFIER_SCHEMES.map((x) => ({ value: x.value, label: x.label }))]} />
-                <Input mono value={identifier} disabled={!scheme} placeholder={scheme === "gln" ? "13-digit GLN or 7–12 digit company prefix" : scheme === "lei" ? "20-character LEI" : scheme === "did" ? "did:method:…" : scheme === "kvk" ? "8-digit KVK number" : ""} onChange={(e) => setIdentifier(e.target.value)} />
+                <Select value={scheme} onChange={(e) => setScheme(e.target.value as Scheme | "")} options={[{ value: "", label: tc("none") }, ...IDENTIFIER_SCHEMES.map((x) => ({ value: x.value, label: x.label }))]} />
+                <Input mono value={identifier} disabled={!scheme} placeholder={scheme === "gln" ? t("placeholderGln") : scheme === "lei" ? t("placeholderLei") : scheme === "did" ? "did:method:…" : scheme === "kvk" ? t("placeholderKvk") : ""} onChange={(e) => setIdentifier(e.target.value)} />
               </div>
             </Field>
           </div>
         ) : (
           <div className={s.kv}>
-            <span className={s.k}>Identifier</span>
+            <span className={s.k}>{t("identifier")}</span>
             <span>
               {initialId ? (
                 <span className="mdpp-row">
@@ -303,53 +310,53 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
                   <code>{initialId.value}</code>
                 </span>
               ) : (
-                <span className="mdpp-faint">none</span>
+                <span className="mdpp-faint">{tc("none")}</span>
               )}
             </span>
-            <span className={s.k}>Linked users</span>
+            <span className={s.k}>{t("linkedUsers")}</span>
             <span>{linkedUsers}</span>
-            <span className={s.k}>Internal id</span>
+            <span className={s.k}>{t("internalId")}</span>
             <code className="mdpp-muted">{org.id}</code>
           </div>
         )}
 
         <div className={s.section}>
-          <div className={s.sectionTitle}>Roles</div>
+          <div className={s.sectionTitle}>{t("roles")}</div>
           <div className={s.roleRow}>
-            {held.length === 0 && <span className="mdpp-faint">No roles — subjects representing this organisation resolve to the anonymous role.</span>}
+            {held.length === 0 && <span className="mdpp-faint">{t("noRoles")}</span>}
             {assignments.map((a) => (
               // the platform organisation keeps the roles it is administered
               // with — identity refuses the revocation, so no cross is offered
               <Tag
                 key={a.id}
                 onRemove={canAssignRoles && editing && !(org.is_platform && GOVERNING_ROLES.has(a.role_name)) ? () => run(() => api.removeOrganisationRole(a.id)) : undefined}
-                removeLabel={`Remove role ${a.role_name}`}
-                title={org.is_platform && GOVERNING_ROLES.has(a.role_name) ? "The platform organisation keeps this role — nobody could administer the installation without it." : undefined}
+                removeLabel={t("removeRole", { role: a.role_name })}
+                title={org.is_platform && GOVERNING_ROLES.has(a.role_name) ? t("platformKeepsRole") : undefined}
               >
                 {roles.find((r) => r.name === a.role_name)?.label ?? a.role_name}
               </Tag>
             ))}
             {canAssignRoles && editing && addable.length > 0 && (
               <span className="mdpp-row">
-                <Select size_="sm" value={roleToAdd} onChange={(e) => setRoleToAdd(e.target.value)} placeholder="Add role…" options={addable.map((r) => ({ value: r.name, label: r.label }))} />
+                <Select size_="sm" value={roleToAdd} onChange={(e) => setRoleToAdd(e.target.value)} placeholder={t("addRole")} options={addable.map((r) => ({ value: r.name, label: r.label }))} />
                 <Button size="sm" disabled={!roleToAdd || busy} onClick={() => run(() => api.addOrganisationRole(org.id, roleToAdd)).then(() => setRoleToAdd(""))}>
-                  Add
+                  {tc("add")}
                 </Button>
               </span>
             )}
           </div>
-          {editing && canAssignRoles && <span className="mdpp-xs mdpp-muted">Role changes apply immediately; they define what subjects of this organisation may do.</span>}
-          {editing && !canAssignRoles && <span className="mdpp-xs mdpp-muted">Only a platform admin can change an organisation's roles.</span>}
+          {editing && canAssignRoles && <span className="mdpp-xs mdpp-muted">{t("roleChangesImmediate")}</span>}
+          {editing && !canAssignRoles && <span className="mdpp-xs mdpp-muted">{t("onlyPlatformAdmin")}</span>}
         </div>
 
         <div className={s.section}>
-          <div className={s.sectionTitle}>Attributes</div>
+          <div className={s.sectionTitle}>{t("attributes")}</div>
           <AttrsEditor
             mode={editing ? "edit" : "view"}
             value={attrs}
             hiddenKeys={SCHEME_KEYS}
             onChange={(v) => setAttrs(v)}
-            emptyText={editing ? "No attributes — add a field, object or list below." : "No attributes"}
+            emptyText={editing ? t("noAttributesEdit") : t("noAttributes")}
           />
         </div>
       </CardBody>
@@ -360,18 +367,18 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
               variant="danger"
               size="sm"
               disabled={busy || acting}
-              title={acting ? "You cannot deactivate the organisation you are acting as — it is the access you are using. Ask another administrator." : undefined}
+              title={acting ? t("cannotDeactivateActing") : undefined}
               onClick={() => run(() => api.removeOrganisation(org.id)).then(() => setEditing(false))}
               style={{ marginRight: "auto" }}
             >
-              Deactivate
+              {t("deactivate")}
             </Button>
           )}
           <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button variant="primary" disabled={busy || !name.trim()} onClick={save}>
-            Save
+            {tc("save")}
           </Button>
         </CardFooter>
       )}
@@ -382,6 +389,8 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
 // ---------------------------------------------------------------- create
 
 function CreateOrganisationModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (o: Organisation) => Promise<void> }) {
+  const t = useT(organisationsText);
+  const tc = useT(common);
   const api = useIdentity();
   const [name, setName] = useState("");
   const [scheme, setScheme] = useState<Scheme | "">("");
@@ -420,23 +429,23 @@ function CreateOrganisationModal({ open, onClose, onCreated }: { open: boolean; 
     <Modal
       open={open}
       onClose={onClose}
-      title="New organisation"
+      title={t("createTitle")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button variant="primary" disabled={busy || !name.trim()} onClick={submit}>
-            Create
+            {t("create")}
           </Button>
         </>
       }
     >
       {err && <Notice tone="error">{err}</Notice>}
-      <LabelledInput label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      <Field label="Identifier" hint="Optional — assign roles and attributes after creating.">
+      <LabelledInput label={t("name")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <Field label={t("identifier")} hint={t("identifierHintCreate")}>
         <div className={s.two}>
-          <Select value={scheme} onChange={(e) => setScheme(e.target.value as Scheme | "")} options={[{ value: "", label: "none" }, ...IDENTIFIER_SCHEMES.map((x) => ({ value: x.value, label: x.label }))]} />
+          <Select value={scheme} onChange={(e) => setScheme(e.target.value as Scheme | "")} options={[{ value: "", label: tc("none") }, ...IDENTIFIER_SCHEMES.map((x) => ({ value: x.value, label: x.label }))]} />
           <Input mono value={identifier} disabled={!scheme} onChange={(e) => setIdentifier(e.target.value)} />
         </div>
       </Field>

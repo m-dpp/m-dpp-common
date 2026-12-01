@@ -34,6 +34,11 @@ export function IdentityProvider({ baseUrl, client, children }: IdentityProvider
   return <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>;
 }
 
+/** The client, or null where no provider is mounted (a component usable either way). */
+export function useIdentityOptional(): IdentityApiClient | null {
+  return useContext(IdentityContext);
+}
+
 export function useIdentity(): IdentityApiClient {
   const c = useContext(IdentityContext);
   if (!c) throw new Error("useIdentity: wrap the tree in <IdentityProvider>");

@@ -285,6 +285,16 @@ entity-agnostic.
 - 2026-12-01: `Members` screen — what an org admin gets instead of Users & links: the people of the
   organisation they act for, add by email address, admin toggle, remove. The apps show it when
   `principal.is_org_admin && !can("subjects","list")`, so a platform admin sees only Users & links.
+- 2026-12-01: Two languages, English and Dutch (`frontend/src/i18n/`). No library: `bundle({en, nl})`
+  per screen (TypeScript refuses a key missing in Dutch), `useT(bundle)` in components,
+  `translate(bundle, key)` outside React — called when the text is needed, never at module top
+  level. `langStore` holds the language (localStorage `mdpp.lang`, default from the browser);
+  `LanguageSwitch` in the toolbar and on the way-in page changes it in place and saves it with the
+  person (`PATCH /me`, `subjects.language`), and the saved value is applied at sign-in. The
+  provider's pages follow through `ui_locales`. Dutch addresses the reader as "u". NOT translated:
+  data (role labels, organisation and fibre names), server error text, proper names. The apps keep
+  their own bundles in their `src/i18n/`; menu labels are keys of the shared `navText` bundle.
+- 2026-12-01: The "Invite someone" button and `createSubject` are gone, at the owner's request.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

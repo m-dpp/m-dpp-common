@@ -23,3 +23,6 @@
 .choice:focus-visible { outline: 2px solid var(--mdpp-accent); outline-offset: 2px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
+
+/* the language switch, top right of the way-in and waiting pages */
+.lang { position: fixed; top: 16px; right: 16px; }

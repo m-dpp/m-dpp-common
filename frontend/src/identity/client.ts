@@ -38,7 +38,6 @@ import type {
   RoleCreate,
   RoleUpdate,
   Subject,
-  SubjectCreate,
 } from "../api/types";
 
 /** Relative by default — a proxied path on the host's own origin. */
@@ -73,7 +72,6 @@ export interface IdentityApiClient extends RbacApi {
 
   // subjects & memberships
   listSubjects(): Promise<Subject[]>;
-  createSubject(body: SubjectCreate): Promise<Subject>;
   deleteSubject(id: string): Promise<void>;
   /** Deactivate (or reactivate) a person: they keep their memberships and
    *  resolve to nobody, at once; their account is disabled at the provider. */
@@ -89,6 +87,8 @@ export interface IdentityApiClient extends RbacApi {
   createMembership(subjectId: string, organisationId: string, isOrgAdmin?: boolean): Promise<Membership>;
   setMembershipOrgAdmin(id: string, isOrgAdmin: boolean): Promise<Membership>;
   deleteMembership(id: string): Promise<void>;
+  /** Save the caller's own interface language ("en" | "nl"). */
+  setMyLanguage(language: string): Promise<void>;
   /** The members of the organisation being acted for — for its org admin. */
   listMembers(): Promise<Member[]>;
   /** Add a person who already has access to the platform, by email address. */
@@ -153,7 +153,6 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
     removeOrganisationRole: (id) => req("DELETE", `${rbac}/organisation-roles/${id}`),
 
     listSubjects: () => req("GET", "/subjects"),
-    createSubject: (b) => req("POST", "/subjects", b),
     deleteSubject: (id) => req("DELETE", `/subjects/${id}`),
     setSubjectActive: (id, active) => req("PATCH", `/subjects/${id}`, { active }),
 
@@ -170,6 +169,7 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
     setMembershipOrgAdmin: (id, is_org_admin) =>
       req("PATCH", `/memberships/${id}`, { is_org_admin }),
     deleteMembership: (id) => req("DELETE", `/memberships/${id}`),
+    setMyLanguage: (language) => req("PATCH", "/me", { language }),
     listMembers: () => req("GET", "/members"),
     addMember: (email, is_org_admin = false) => req("POST", "/members", { email, is_org_admin }),
 
