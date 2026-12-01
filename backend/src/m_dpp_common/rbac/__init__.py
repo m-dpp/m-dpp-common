@@ -28,8 +28,10 @@ from m_dpp_common.rbac.seed import (
     JRC_ROLES,
     NEW_ROLE_ATTR_DEFAULTS,
     NEW_ROLE_RESOURCE_DEFAULTS,
+    RETIRED_ROLES,
     fan_out_attribute,
     fan_out_role,
+    retire_roles,
     seed_rbac,
 )
 
@@ -62,6 +64,8 @@ __all__ = [
     "NEW_ROLE_RESOURCE_DEFAULTS",
     "NEW_ROLE_ATTR_DEFAULTS",
     "seed_rbac",
+    "RETIRED_ROLES",
+    "retire_roles",
     "ensure_rbac_columns",
     "reset_rbac_tables",
     "fan_out_role",

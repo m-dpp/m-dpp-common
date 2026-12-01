@@ -248,6 +248,14 @@ entity-agnostic.
   in one direction), and that failure is exactly the bug this round fixed. Thirteen lines are not
   speculative generality when re-implementing them reproduces a known defect. A host with different
   fetching needs uses `effectiveClaims` directly — the rule must not differ, the round trips may.
+- 2026-12-01: the `administrator` role is RETIRED — gone from `JRC_ROLES` and
+  `COMMON_RESOURCE_DEFAULTS`; `platform_admin` holds `subjects` as it already did. This SUPERSEDES
+  the 2026-09-19 (0.10.0) line that added it and the 2026-09-20 line that kept it distinct from
+  `platform_admin`. `RETIRED_ROLES` maps a retired role to its successor and `retire_roles` cleans
+  an existing installation at boot: successor rows absorb the retired role's grants (never
+  narrowed), then the retired rows go — and, in identity, the assignments and the role record. It
+  does NOT hand the successor role to organisations. Every service calls it before `seed_rbac`.
+  `GOVERNING_ROLES` in `src/api/types.ts` is `platform_admin` alone.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

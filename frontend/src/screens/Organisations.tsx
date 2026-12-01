@@ -336,7 +336,7 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
             )}
           </div>
           {editing && canAssignRoles && <span className="mdpp-xs mdpp-muted">Role changes apply immediately; they define what subjects of this organisation may do.</span>}
-          {editing && !canAssignRoles && <span className="mdpp-xs mdpp-muted">Only an administrator can change an organisation's roles.</span>}
+          {editing && !canAssignRoles && <span className="mdpp-xs mdpp-muted">Only a platform admin can change an organisation's roles.</span>}
         </div>
 
         <div className={s.section}>

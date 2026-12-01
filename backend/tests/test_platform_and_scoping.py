@@ -49,13 +49,12 @@ def test_only_platform_admin_may_change_the_policy_surface():
         assert per_resource["rbac"]["can_create"] is False, role
 
 
-def test_administrator_operates_but_does_not_define():
-    """The deliberate split: it runs the installation (identities), it does not
-    set policy."""
-    admin = COMMON_RESOURCE_DEFAULTS["administrator"]
-    assert admin["subjects"]["can_create"] is True      # operates
-    assert admin["rbac"]["can_read"] is True            # can see the rules
-    assert admin["rbac"]["can_update"] is False         # cannot redefine them
+def test_platform_admin_also_operates_the_installation():
+    """One level of platform administration: the role that sets policy is the
+    one that manages identities. There is no separate `administrator`."""
+    assert "administrator" not in COMMON_RESOURCE_DEFAULTS
+    for role, per_resource in COMMON_RESOURCE_DEFAULTS.items():
+        assert per_resource["subjects"]["can_create"] is (role == "platform_admin"), role
 
 
 def test_only_platform_admin_may_change_an_organisation():

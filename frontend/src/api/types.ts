@@ -219,8 +219,11 @@ export interface IdentityAbout {
 }
 
 /**
- * Roles the installation is administered with. The identity service refuses to
- * revoke them from the platform organisation or to deactivate them — either
+ * The role the installation is administered with. The identity service refuses
+ * to revoke it from the platform organisation or to deactivate it — either
  * would lock everyone out — so the screens offer neither.
+ *
+ * A set, though it holds one name: it mirrors identity's `GOVERNING_ROLES`, and
+ * the screens ask "is this one of them?" rather than naming the role.
  */
-export const GOVERNING_ROLES: ReadonlySet<string> = new Set(["platform_admin", "administrator"]);
+export const GOVERNING_ROLES: ReadonlySet<string> = new Set(["platform_admin"]);

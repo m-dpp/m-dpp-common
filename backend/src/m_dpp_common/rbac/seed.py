@@ -29,17 +29,31 @@ JRC_ROLES: list[tuple[str, str, str]] = [
     ("authority", "Authority", "Regulatory authority — full read access"),
     ("economic_operator", "Economic Operator", "Economic operator — full read/write"),
     ("laboratory", "Laboratory", "Laboratory (e.g. CoE HAN BioCentre)"),
-    # Two levels of administration, deliberately distinct (see DESIGN):
-    #   platform_admin — governs DEFINITIONS: role records, RBAC permission
-    #     matrices, the fibre taxonomy, creating organisations, owner transfer.
-    #     Cross-tenant, outside any tenant.
-    #   administrator  — OPERATES one installation: subjects and memberships,
-    #     seeding and repair. Reads the matrices; may not redefine them.
-    # A tenant holds neither. In particular an operator must never be able to
-    # widen what `public` can see of its own data.
-    ("platform_admin", "Platform Admin", "Governs platform-wide definitions: roles, access rules, the fibre taxonomy, organisations"),
-    ("administrator", "Administrator", "Operates this installation: identities and memberships; reads access rules"),
+    # ONE level of platform administration. `platform_admin` governs the
+    # installation: role records, RBAC permission matrices, the fibre taxonomy,
+    # organisations, identities and memberships, owner transfer. Cross-tenant,
+    # outside any tenant. A tenant never holds it — an operator must never be
+    # able to widen what `public` can see of its own data.
+    #
+    # Below it there is only `org_admin`, which is not a role at all but a flag
+    # on a membership: it administers ONE organisation's record and members.
+    #
+    # There used to be a second role, `administrator` ("operates the
+    # installation, reads the rules but cannot rewrite them"). It was always
+    # held together with `platform_admin`, by the same organisation, so nobody
+    # ever met it as a separate thing — see RETIRED_ROLES below.
+    ("platform_admin", "Platform Admin", "Governs this installation: roles, access rules, the fibre taxonomy, organisations, identities and memberships"),
 ]
+
+#: Roles this library once seeded and no longer defines: retired → the role
+#: whose permission rows absorb its grants (see :func:`retire_roles`).
+#:
+#: `administrator` → `platform_admin`: the platform organisation held both, and
+#: permissions are a union over an organisation's roles, so some of what a
+#: platform administrator could do came from the `administrator` row (writing a
+#: fibre node's `description`, say). Folding the grants keeps that organisation's
+#: effective access exactly what it was.
+RETIRED_ROLES: dict[str, str] = {"administrator": "platform_admin"}
 
 # Safe defaults for a role the service's policy does not mention (e.g. one created
 # at runtime): may see, may not change. Tighten/loosen in the dashboard.
@@ -222,3 +236,99 @@ async def seed_rbac(
         )
 
     await db.commit()
+
+
+_RESOURCE_FLAGS = ("can_list", "can_read", "can_create", "can_update", "can_delete")
+_ATTR_FLAGS = ("can_read", "can_write")
+
+
+async def retire_roles(
+    db: AsyncSession,
+    *,
+    resource_permission_model,
+    attr_permission_model=None,
+    role_model=None,
+    organisation_role_model=None,
+    retired: dict[str, str] | None = None,
+) -> dict:
+    """Remove every trace of a retired role from one service's tables. Commits.
+
+    Run at boot, before :func:`seed_rbac`. A role is data, so dropping it from
+    ``JRC_ROLES`` does nothing to an installation that already has its rows —
+    the pilot keeps its data across upgrades, and a role nobody defines any more
+    would stay in the matrices and on the organisations that hold it.
+
+    For each ``retired → successor`` pair:
+
+    * **grants are folded first**: wherever the retired role's permission row
+      allows something, the successor's row for the same resource type or
+      attribute is set to allow it too. Nothing is ever narrowed.
+    * the retired role's permission rows are deleted;
+    * with ``organisation_role_model`` (m-dpp-identity), its assignments are
+      deleted. **An organisation is NOT given the successor in exchange** — that
+      would be an escalation nobody asked for. An organisation that held only
+      the retired role is left with whatever else it holds;
+    * with ``role_model`` (m-dpp-identity), the role record itself is deleted.
+
+    Idempotent: once nothing names the retired role, every statement matches no
+    rows. Returns counts, so the caller can log what an upgrade actually did.
+    """
+    Res, Attr = resource_permission_model, attr_permission_model
+    pairs = RETIRED_ROLES if retired is None else retired
+    out = {"folded": 0, "permission_rows": 0, "assignments": 0, "roles": 0}
+
+    for old, new in pairs.items():
+        # ---- resource gate -------------------------------------------------
+        old_res = (await db.execute(select(Res).where(Res.role_name == old))).scalars().all()
+        new_res = {
+            r.resource_type: r
+            for r in (await db.execute(select(Res).where(Res.role_name == new))).scalars().all()
+        }
+        for row in old_res:
+            target = new_res.get(row.resource_type)
+            if target is not None:
+                for flag in _RESOURCE_FLAGS:
+                    if getattr(row, flag) and not getattr(target, flag):
+                        setattr(target, flag, True)
+                        out["folded"] += 1
+            await db.delete(row)
+            out["permission_rows"] += 1
+
+        # ---- attribute filter ----------------------------------------------
+        if Attr is not None:
+            old_attr = (await db.execute(select(Attr).where(Attr.role_name == old))).scalars().all()
+            new_attr = {
+                (r.entity_type, r.attr_key): r
+                for r in (await db.execute(select(Attr).where(Attr.role_name == new))).scalars().all()
+            }
+            for row in old_attr:
+                target = new_attr.get((row.entity_type, row.attr_key))
+                if target is not None:
+                    for flag in _ATTR_FLAGS:
+                        if getattr(row, flag) and not getattr(target, flag):
+                            setattr(target, flag, True)
+                            out["folded"] += 1
+                await db.delete(row)
+                out["permission_rows"] += 1
+
+        # ---- who holds it, and the role itself (identity only) --------------
+        if organisation_role_model is not None:
+            OrgRole = organisation_role_model
+            for row in (
+                await db.execute(select(OrgRole).where(OrgRole.role_name == old))
+            ).scalars().all():
+                await db.delete(row)
+                out["assignments"] += 1
+        # flushed before the role goes, so the rows above are gone by then
+        # whether or not the database would have cascaded them
+        await db.flush()
+        if role_model is not None:
+            role = (
+                await db.execute(select(role_model).where(role_model.name == old))
+            ).scalar_one_or_none()
+            if role is not None:
+                await db.delete(role)
+                out["roles"] += 1
+
+    await db.commit()
+    return out
