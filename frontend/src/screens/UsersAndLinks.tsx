@@ -37,6 +37,7 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
   const { refresh: refreshPrincipal, principal, can } = usePrincipal();
   const mayCreate = can(resourceType, "create");
   const mayDelete = can(resourceType, "delete");
+  const mayUpdate = can(resourceType, "update");
   const subjects = useAsync(() => api.listSubjects(), [api]);
   // the queue: people with an account and no access yet
   const requests = useAsync(() => api.listJoinRequests(), [api]);
@@ -193,7 +194,23 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
                       {x.memberships.map((m) => (
                         <span key={m.id} className={s.membership}>
                           <span>{m.organisation?.name ?? "—"}</span>
-                          {m.is_org_admin && <Chip tone="accent" title="May manage this organisation">org admin</Chip>}
+                          {mayUpdate ? (
+                            <button
+                              type="button"
+                              className={m.is_org_admin ? s.adminOn : s.adminOff}
+                              disabled={m.is_org_admin && isSelf(x) && m.organisation?.id === actingOrgId}
+                              title={
+                                m.is_org_admin
+                                  ? `Administers ${m.organisation?.name ?? "this organisation"} — click to make them an ordinary member`
+                                  : `Click to let them administer ${m.organisation?.name ?? "this organisation"}`
+                              }
+                              onClick={() => run(() => api.setMembershipOrgAdmin(m.id, !m.is_org_admin))}
+                            >
+                              {m.is_org_admin ? "org admin" : "make admin"}
+                            </button>
+                          ) : (
+                            m.is_org_admin && <Chip tone="accent" title="May manage this organisation">org admin</Chip>
+                          )}
                           {mayDelete && (
                             <button
                               type="button"

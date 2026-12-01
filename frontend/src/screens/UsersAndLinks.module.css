@@ -12,3 +12,12 @@
 .orgChoice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: var(--mdpp-radius); }
 .orgChoice:hover { background: var(--mdpp-surface-2); }
 .orgName { display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+
+/* The admin flag of one membership, as a button: filled when on, faint when off. */
+.adminOn, .adminOff { border: 1px solid transparent; border-radius: 999px; font: inherit; font-size: 11px;
+                      line-height: 1.5; padding: 0 8px; cursor: pointer; }
+.adminOn { background: var(--mdpp-accent-soft, var(--mdpp-surface-2)); color: var(--mdpp-accent); font-weight: 600; }
+.adminOn:hover { border-color: var(--mdpp-accent); }
+.adminOn:disabled { cursor: not-allowed; opacity: 0.6; border-color: transparent; }
+.adminOff { background: none; color: var(--mdpp-muted); border-style: dashed; border-color: var(--mdpp-border, currentColor); }
+.adminOff:hover { color: var(--mdpp-accent); border-color: var(--mdpp-accent); }
