@@ -23,6 +23,9 @@ export const IDENTIFIER_SCHEMES = [
   { value: "gln", label: "GLN" },
   { value: "lei", label: "LEI" },
   { value: "did", label: "DID" },
+  // The Dutch Chamber of Commerce registration number: what a small Dutch
+  // company has when it has neither a GS1 membership nor an LEI.
+  { value: "kvk", label: "KVK" },
 ] as const;
 type Scheme = (typeof IDENTIFIER_SCHEMES)[number]["value"];
 const SCHEME_KEYS: string[] = IDENTIFIER_SCHEMES.map((x) => x.value);
@@ -286,7 +289,7 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
             <Field label="Identifier" hint="Optional. A laboratory may have none.">
               <div className={s.two}>
                 <Select value={scheme} onChange={(e) => setScheme(e.target.value as Scheme | "")} options={[{ value: "", label: "none" }, ...IDENTIFIER_SCHEMES.map((x) => ({ value: x.value, label: x.label }))]} />
-                <Input mono value={identifier} disabled={!scheme} placeholder={scheme === "gln" ? "13-digit GLN or 7–12 digit company prefix" : scheme === "lei" ? "20-character LEI" : scheme === "did" ? "did:method:…" : ""} onChange={(e) => setIdentifier(e.target.value)} />
+                <Input mono value={identifier} disabled={!scheme} placeholder={scheme === "gln" ? "13-digit GLN or 7–12 digit company prefix" : scheme === "lei" ? "20-character LEI" : scheme === "did" ? "did:method:…" : scheme === "kvk" ? "8-digit KVK number" : ""} onChange={(e) => setIdentifier(e.target.value)} />
               </div>
             </Field>
           </div>
