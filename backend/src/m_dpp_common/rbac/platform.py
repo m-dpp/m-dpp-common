@@ -42,32 +42,24 @@ APP_RESOURCE_TYPES: list[str] = ["rbac"]
 
 #: What each role may do with the resources every app shares.
 #:
-#: `rbac` is the platform's policy surface: only `platform_admin` may change it,
-#: and `administrator` may only read it — an operator that could edit the
-#: matrices could widen what `public` sees of its own data, which is exactly the
-#: thing tenancy is meant to prevent.
+#: `rbac` is the platform's policy surface: only `platform_admin` may change it.
+#: An operator that could edit the matrices could widen what `public` sees of
+#: its own data, which is exactly the thing tenancy is meant to prevent.
+#:
+#: `subjects` (identities and memberships) is `platform_admin`'s too. There is
+#: no separate "operates the installation" role any more: `administrator` was
+#: always held together with `platform_admin` and is retired (see
+#: `seed.RETIRED_ROLES`). An organisation's own `org_admin` still manages that
+#: organisation's members — a row exception in m-dpp-identity, not a role.
 #:
 #: `organisations` is "shared in existence, private in detail": every role may
 #: LIST and READ them — an operator must find a laboratory, a lab must see who
-#: requested a test — but **only `platform_admin` may change one**. Creating an
-#: organisation and editing its record are the same kind of act: they decide who
-#: exists in this system and what they are called, which is platform governance
-#: rather than tenant business.
-#:
-#: This is stricter than an earlier draft that let each organisation's
-#: `org_admin` edit its own record. That per-row exception was never
-#: implemented, so nothing loses a capability it had — but two consequences are
-#: real and deliberate:
-#:
-#:   * a **laboratory cannot maintain its own** `lab_results_endpoint`, which
-#:     lives in its organisation's attrs. The platform operator maintains it.
-#:   * an **economic operator cannot correct its own** name or GLN.
-#:
-#: Both are recoverable by asking an administrator, which is the trade for
-#: nobody being able to quietly rename themselves.
+#: requested a test — but in THIS matrix only `platform_admin` may change one.
+#: The matrix is keyed on role and cannot say "this row", so the other half of
+#: the rule lives beside it, in m-dpp-identity: an organisation's own
+#: `org_admin` may edit that organisation's record, lab configuration and keys.
 COMMON_RESOURCE_DEFAULTS: dict[str, dict] = {
     "platform_admin":            {"organisations": FULL, "rbac": FULL, "subjects": FULL},
-    "administrator":             {"organisations": READ, "rbac": READ, "subjects": FULL},
     "public":                    {"organisations": READ, "rbac": NONE, "subjects": NONE},
     "end_user_professional":     {"organisations": READ, "rbac": NONE, "subjects": NONE},
     "recycler":                  {"organisations": READ, "rbac": NONE, "subjects": NONE},

@@ -14,7 +14,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from m_dpp_common.orm import EntityMixin
 from m_dpp_common.rbac import (
-    JRC_ROLES,
     AttrPermissionMixin,
     OrganisationRoleMixin,
     RbacAttributeMixin,
@@ -110,10 +109,6 @@ def test_reference_reads_stay_open(path):
 def test_router_without_engine_is_open():
     client = TestClient(_app(), raise_server_exceptions=False)
     assert client.get("/admin/rbac/attributes").status_code != 403
-
-
-def test_administrator_is_a_seeded_role():
-    assert "administrator" in {name for name, *_ in JRC_ROLES}
 
 
 def test_nested_resource_defaults():

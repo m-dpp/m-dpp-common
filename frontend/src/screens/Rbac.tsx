@@ -67,7 +67,7 @@ export function Rbac({ initialTab = "attributes", resourceType = "rbac", appLabe
     return (
       <Card>
         <CardBody>
-          <EmptyState title="Access control is not visible to your roles" description={`Reading the access rules needs "read" on "${resourceType}". Switch to an administrator to manage them.`} />
+          <EmptyState title="Access control is not visible to your roles" description={`Reading the access rules needs "read" on "${resourceType}". Switch to a platform admin to manage them.`} />
         </CardBody>
       </Card>
     );
