@@ -107,6 +107,14 @@ export interface JoinRequest {
   requested_at: string | null;
 }
 
+/** One person in the organisation being acted for, as its org admin sees them. */
+export interface Member {
+  membership_id: string;
+  /** May administer this organisation: its members and its own record. */
+  is_org_admin: boolean;
+  subject: Pick<Subject, "id" | "sub" | "email" | "display_name" | "has_account" | "active">;
+}
+
 export interface Membership {
   id: string;
   subject_id: string;

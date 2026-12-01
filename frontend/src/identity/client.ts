@@ -25,6 +25,7 @@ import type {
   IdentityEvent,
   JoinRequest,
   LabConfig,
+  Member,
   Membership,
   Organisation,
   OrganisationCreate,
@@ -88,6 +89,10 @@ export interface IdentityApiClient extends RbacApi {
   createMembership(subjectId: string, organisationId: string, isOrgAdmin?: boolean): Promise<Membership>;
   setMembershipOrgAdmin(id: string, isOrgAdmin: boolean): Promise<Membership>;
   deleteMembership(id: string): Promise<void>;
+  /** The members of the organisation being acted for — for its org admin. */
+  listMembers(): Promise<Member[]>;
+  /** Add a person who already has access to the platform, by email address. */
+  addMember(email: string, isOrgAdmin?: boolean): Promise<Member>;
 
   /** The current principal, resolved from the headers this client sends.
    *  Only ever the caller's own — naming another subject needs the service
@@ -165,6 +170,8 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
     setMembershipOrgAdmin: (id, is_org_admin) =>
       req("PATCH", `/memberships/${id}`, { is_org_admin }),
     deleteMembership: (id) => req("DELETE", `/memberships/${id}`),
+    listMembers: () => req("GET", "/members"),
+    addMember: (email, is_org_admin = false) => req("POST", "/members", { email, is_org_admin }),
 
     me: () => req("GET", "/me"),
 
