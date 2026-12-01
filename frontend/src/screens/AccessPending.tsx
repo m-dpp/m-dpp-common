@@ -1,6 +1,10 @@
 import { ReactNode, useState } from "react";
 import { Button } from "../design/Button";
 import { Card } from "../design/Card";
+import { access } from "../i18n/bundles/access";
+import { common } from "../i18n/bundles/common";
+import { LanguageSwitch } from "../i18n/LanguageSwitch";
+import { useT } from "../i18n/translate";
 import s from "./Login.module.css";
 
 export interface AccessPendingProps {
@@ -28,6 +32,8 @@ export interface AccessPendingProps {
  * shows nothing, which reads as broken.
  */
 export function AccessPending({ productName, mark, email, stage, onCheck, onSignOut }: AccessPendingProps) {
+  const t = useT(access);
+  const tc = useT(common);
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   const check = async () => {
@@ -41,36 +47,33 @@ export function AccessPending({ productName, mark, email, stage, onCheck, onSign
   };
   return (
     <div className={s.page}>
+      <div className={s.lang}>
+        <LanguageSwitch />
+      </div>
       <Card className={s.card}>
         <div className={s.brand}>
           <div className={s.mark}>{mark ?? "DP"}</div>
-          <h1>{stage === "request" ? "Waiting for approval" : stage === "organisation" ? "Almost there" : "Account deactivated"}</h1>
+          <h1>{t(stage === "request" ? "waitingTitle" : stage === "organisation" ? "almostTitle" : "deactivatedTitle")}</h1>
           <div className={s.tagline}>{productName}</div>
         </div>
         <p className={s.lead}>
-          {stage === "request"
-            ? "Your request to join has been received. An administrator has to accept it before you can use the application."
-            : stage === "organisation"
-              ? "Your request was accepted, but you are not linked to an organisation yet. An administrator still has to say who you work for."
-              : "An administrator has deactivated your account, so you cannot use the application. Nothing of yours was removed."}
+          {t(stage === "request" ? "waitingLead" : stage === "organisation" ? "almostLead" : "deactivatedLead")}
         </p>
         <p className={s.hint}>
-          {stage === "deactivated"
-            ? "If you think this is a mistake, contact an administrator of this installation."
-            : "There is nothing more for you to do. You can close this page and sign in again later."}
+          {t(stage === "deactivated" ? "deactivatedHint" : "nothingToDo")}
         </p>
         {email && (
           <div className={s.who}>
-            signed in as <strong>{email}</strong>
+            {t.rich("signedInAs", { email })}
           </div>
         )}
-        {checked && !checking && <p className={s.hint}>Checked just now — nothing has changed yet.</p>}
+        {checked && !checking && <p className={s.hint}>{t("checkedNoChange")}</p>}
         <div className={s.row}>
           <Button onClick={() => void check()} disabled={checking}>
-            {checking ? "Checking…" : "Check again"}
+            {checking ? t("checking") : t("checkAgain")}
           </Button>
           <Button variant="ghost" onClick={onSignOut}>
-            Sign out
+            {tc("signOut")}
           </Button>
         </div>
       </Card>

@@ -84,17 +84,13 @@ export interface Subject {
   has_account?: boolean;
   /** False while an administrator has deactivated the person. */
   active?: boolean;
+  /** The interface language the person chose ("en" | "nl"); null until they do. */
+  language?: string | null;
   /** Every organisation this subject may act for. */
   memberships: SubjectMembership[];
   /** Every role held in SOME organisation, for display only. Authority is
    *  always one organisation's at a time, never this union. */
   roles: string[];
-}
-
-export interface SubjectCreate {
-  sub: string;
-  email?: string | null;
-  display_name?: string | null;
 }
 
 /** Someone who has an account and no access yet: they registered, confirmed
@@ -130,7 +126,7 @@ export interface Principal {
   sub: string | null;
   anonymous: boolean;
   reason: string | null;
-  subject: { id: string; sub: string; email: string | null; display_name: string | null; has_account?: boolean; active?: boolean } | null;
+  subject: { id: string; sub: string; email: string | null; display_name: string | null; has_account?: boolean; active?: boolean; language?: string | null } | null;
   /** The organisation currently being acted for. Its `id` is issued by
    *  m-dpp-identity and means the same thing to every service. */
   organisation: { id: string; name: string; is_platform: boolean } | null;

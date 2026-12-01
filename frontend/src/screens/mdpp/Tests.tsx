@@ -11,6 +11,9 @@ import { Notice } from "../../design/Notice";
 import { Table } from "../../design/Table";
 import { errorMessage, useAsync } from "../../hooks/useAsync";
 import { useOrganisationsWithRole } from "../../hooks/useOrganisationsWithRole";
+import { common } from "../../i18n/bundles/common";
+import { testsText } from "../../i18n/bundles/tests";
+import { useT } from "../../i18n/translate";
 import { useMdpp } from "../../mdpp/context";
 import type { AnalysisType, ComparisonResponse, Gs1Level, TestListItem, TestStatus } from "../../mdpp/types";
 import s from "./mdpp.module.css";
@@ -63,6 +66,9 @@ export interface TestsProps {
  * errored row offers Refresh instead.
  */
 export function Tests({ pathScope = null, resourceType = "tests", bare = false, comparisonNote, declarationPath = null, onChanged }: TestsProps) {
+  // `tx`, not `t`: in this file `t` is a test
+  const tx = useT(testsText);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const { can, principal } = usePrincipal();
 
@@ -139,50 +145,50 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
         <div className={s.toolbar}>
           <div className={s.grow}>
             <LabelledInput
-              label="GS1 path starts with"
+              label={tx("gs1PathStartsWith")}
               placeholder="01/08718036001015"
               value={prefix}
               onChange={(e) => setPrefix(e.target.value)}
             />
           </div>
-          <LabelledSelect label="Level" value={level} onChange={(e) => setLevel(e.target.value as Gs1Level | "")}>
-            <option value="">Any level</option>
-            {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+          <LabelledSelect label={tx("level")} value={level} onChange={(e) => setLevel(e.target.value as Gs1Level | "")}>
+            <option value="">{tx("anyLevel")}</option>
+            {LEVELS.map((l) => <option key={l} value={l}>{tx(`level_${l}`)}</option>)}
           </LabelledSelect>
-          <LabelledSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value as TestStatus | "")}>
-            <option value="">Any status</option>
-            {STATUSES.map((x) => <option key={x} value={x}>{x.replace("_", " ")}</option>)}
+          <LabelledSelect label={tx("status")} value={status} onChange={(e) => setStatus(e.target.value as TestStatus | "")}>
+            <option value="">{tx("anyStatus")}</option>
+            {STATUSES.map((x) => <option key={x} value={x}>{tx(`status_${x}`)}</option>)}
           </LabelledSelect>
-          <LabelledSelect label="Requested by" value={requestedBy} onChange={(e) => setRequestedBy(e.target.value)}>
-            <option value="">Any organisation</option>
+          <LabelledSelect label={tx("requestedBy")} value={requestedBy} onChange={(e) => setRequestedBy(e.target.value)}>
+            <option value="">{tx("anyOrganisation")}</option>
             {requesters.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </LabelledSelect>
-          <LabelledSelect label="Laboratory" value={lab} onChange={(e) => setLab(e.target.value)}>
-            <option value="">Any laboratory</option>
+          <LabelledSelect label={tx("laboratory")} value={lab} onChange={(e) => setLab(e.target.value)}>
+            <option value="">{tx("anyLaboratory")}</option>
             {labs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </LabelledSelect>
           <LabelledSelect
-            label="Test type"
+            label={tx("testType")}
             value={analysisType}
             onChange={(e) => setAnalysisType(e.target.value as AnalysisType | "")}
           >
-            <option value="">Any type</option>
-            <option value="in_loco">in-loco</option>
-            <option value="submitted_data">client-submitted</option>
+            <option value="">{tx("anyType")}</option>
+            <option value="in_loco">{tx("typeFilter_in_loco")}</option>
+            <option value="submitted_data">{tx("typeFilter_submitted_data")}</option>
           </LabelledSelect>
           <LabelledSelect
-            label="Withdrawn"
+            label={tx("withdrawnFilter")}
             value={includeWithdrawn ? "show" : "hide"}
             onChange={(e) => setIncludeWithdrawn(e.target.value === "show")}
           >
-            <option value="hide">Hide withdrawn</option>
-            <option value="show">Show withdrawn</option>
+            <option value="hide">{tx("hideWithdrawn")}</option>
+            <option value="show">{tx("showWithdrawn")}</option>
           </LabelledSelect>
-          <LabelledSelect label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-            <option value="-requested_at">Requested, newest</option>
-            <option value="requested_at">Requested, oldest</option>
-            <option value="-analysed_at">Result, newest</option>
-            <option value="analysed_at">Result, oldest</option>
+          <LabelledSelect label={tx("sortBy")} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+            <option value="-requested_at">{tx("sortRequestedNewest")}</option>
+            <option value="requested_at">{tx("sortRequestedOldest")}</option>
+            <option value="-analysed_at">{tx("sortResultNewest")}</option>
+            <option value="analysed_at">{tx("sortResultOldest")}</option>
           </LabelledSelect>
           {filtersActive && (
             <Button
@@ -190,7 +196,7 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
               variant="ghost"
               onClick={() => { setPrefix(""); setLevel(""); setStatus(""); setLab(""); setRequestedBy(""); setAnalysisType(""); setIncludeWithdrawn(false); setSort("-requested_at"); }}
             >
-              Clear filters
+              {tx("clearFilters")}
             </Button>
           )}
         </div>
@@ -200,7 +206,7 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
         <div className={s.toolbar}>
           <span className={s.spacer} />
           <Button size="sm" variant="ghost" onClick={() => setIncludeWithdrawn((v) => !v)}>
-            {includeWithdrawn ? "Hide withdrawn" : "Show withdrawn"}
+            {includeWithdrawn ? tx("hideWithdrawn") : tx("showWithdrawn")}
           </Button>
         </div>
       )}
@@ -211,15 +217,15 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
       <Table compact={Boolean(pathScope)}>
         <thead>
           <tr>
-            {!pathScope && <th>GS1 path</th>}
-            {!pathScope && <th>Level</th>}
-            {!pathScope && <th>Requested by</th>}
-            <th>Laboratory</th>
-            <th>Type</th>
-            {!pathScope && <th>Ticket</th>}
-            <th>Requested</th>
-            <th>Result</th>
-            <th>Status</th>
+            {!pathScope && <th>{tx("gs1Path")}</th>}
+            {!pathScope && <th>{tx("level")}</th>}
+            {!pathScope && <th>{tx("requestedBy")}</th>}
+            <th>{tx("laboratory")}</th>
+            <th>{tx("type")}</th>
+            {!pathScope && <th>{tx("ticket")}</th>}
+            <th>{tx("requested")}</th>
+            <th>{tx("result")}</th>
+            <th>{tx("status")}</th>
             <th className={s.actionCol} />
           </tr>
         </thead>
@@ -228,14 +234,14 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
             <tr>
               <td colSpan={pathScope ? 6 : 10}>
                 {list.loading ? (
-                  <EmptyState title="Loading…" />
+                  <EmptyState title={tc("loading")} />
                 ) : (
                   <EmptyState
-                    title="No tests"
+                    title={tx("empty")}
                     description={
                       effectivePrefix
-                        ? "No laboratory test has been registered on this identifier yet."
-                        : "Registered laboratory tests appear here."
+                        ? tx("emptyOnIdentifier")
+                        : tx("emptyUnscoped")
                     }
                   />
                 )}
@@ -246,7 +252,7 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
             <Fragment key={t.id}>
               <tr className={t.withdrawn_at ? s.withdrawnRow : undefined}>
                 {!pathScope && <td><span className={s.path}>{t.gs1_path}</span></td>}
-                {!pathScope && <td>{t.level ? <Tag>{t.level}</Tag> : <span className={s.sub}>—</span>}</td>}
+                {!pathScope && <td>{t.level ? <Tag>{tx(`level_${t.level}`)}</Tag> : <span className={s.sub}>—</span>}</td>}
                 {!pathScope && <td>{t.requested_by_name ?? <span className={s.sub}>—</span>}</td>}
                 <td>
                   {/* pinned to one product the panel is narrow, so the ticket
@@ -259,37 +265,37 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
                 <td>
                   {t.analysis_type
                     ? <Chip tone={t.analysis_type === "in_loco" ? "neutral" : "warn"}>
-                        {t.analysis_type === "in_loco" ? "in-loco" : "submitted"}
+                        {tx(`type_${t.analysis_type}`)}
                       </Chip>
                     : <span className={s.sub}>—</span>}
                 </td>
                 {!pathScope && <td><span className={s.path}>{t.ticket_number}</span></td>}
-                <td className={s.sub}>{t.requested_at ? new Date(t.requested_at).toLocaleDateString() : "—"}</td>
-                <td className={s.sub}>{t.analysed_at ? new Date(t.analysed_at).toLocaleDateString() : "—"}</td>
+                <td className={s.sub}>{t.requested_at ? new Date(t.requested_at).toLocaleDateString(tx.locale) : "—"}</td>
+                <td className={s.sub}>{t.analysed_at ? new Date(t.analysed_at).toLocaleDateString(tx.locale) : "—"}</td>
                 <td>
                   <span className="mdpp-row" style={{ gap: 6 }}>
-                    <Chip tone={STATUS_TONE[t.status]} dot>{t.status.replace("_", " ")}</Chip>
+                    <Chip tone={STATUS_TONE[t.status]} dot>{tx(`status_${t.status}`)}</Chip>
                     {t.verification_status && t.verification_status !== "verified" && (
-                      <Chip tone="warn">{t.verification_status}</Chip>
+                      <Chip tone="warn">{tx(`verification_${t.verification_status}`)}</Chip>
                     )}
                   </span>
                   {t.status_message && <div className={s.sub}>{t.status_message}</div>}
                   {t.withdrawn_at && (
                     <div className={s.sub}>
-                      <Chip tone="warn">withdrawn</Chip>{" "}
-                      {t.withdrawn_reason ? `“${t.withdrawn_reason}”` : "no reason given"}
+                      <Chip tone="warn">{tx("withdrawn")}</Chip>{" "}
+                      {t.withdrawn_reason ? tx("withdrawnReason", { reason: t.withdrawn_reason }) : tx("noReasonGiven")}
                     </div>
                   )}
                 </td>
                 <td className={s.actionCol}>
                   {t.status === "completed" ? (
                     <Button size="sm" variant="ghost" onClick={() => setExpanded(expanded === t.id ? null : t.id)}>
-                      {expanded === t.id ? "Hide results" : "See results"}
+                      {expanded === t.id ? tx("hideResults") : tx("seeResults")}
                     </Button>
                   ) : (
                     mayWrite && (
                       <Button size="sm" variant="ghost" disabled={busy === t.id} onClick={() => void refresh(t)}>
-                        {busy === t.id ? "Refreshing…" : "Refresh"}
+                        {busy === t.id ? tx("refreshing") : tx("refresh")}
                       </Button>
                     )
                   )}
@@ -301,10 +307,10 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
                     <Button
                       size="sm"
                       variant="ghost"
-                      title="Withdraw this test"
+                      title={tx("withdrawThisTest")}
                       onClick={() => setWithdrawing(t)}
                     >
-                      Withdraw
+                      {tx("withdraw")}
                     </Button>
                   )}
                 </td>
@@ -336,17 +342,17 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
       ) : (
         <Card>
           <CardHeader
-            title="Tests & results"
+            title={tx("title")}
             subtitle={
               pathScope
-                ? `on ${pathScope}`
+                ? tx("onPath", { path: pathScope })
                 : list.data
-                  ? `${items.length} shown · ${list.data.total} total`
+                  ? tx("shownOfTotal", { shown: items.length, total: list.data.total })
                   : undefined
             }
             actions={mayWrite && (
               <Button size="sm" onClick={() => setRegistering(true)}>
-                {pathScope ? "Register test here" : "Register a test"}
+                {pathScope ? tx("registerTestHere") : tx("registerATest")}
               </Button>
             )}
           />
@@ -392,28 +398,26 @@ function ResultPanel({
   note?: React.ReactNode;
   declarationPath?: string | null;
 }) {
+  const tx = useT(testsText);
   const mdpp = useMdpp();
   const cmp = useAsync<ComparisonResponse>(
     () => mdpp.comparison(test.gs1_path, { declarationPath: declarationPath ?? undefined }),
     [mdpp, test.gs1_path, declarationPath],
   );
 
-  if (cmp.loading) return <div className={s.expandoEmpty}>Loading the comparison…</div>;
+  if (cmp.loading) return <div className={s.expandoEmpty}>{tx("loadingComparison")}</div>;
   if (cmp.error) return <Notice tone="error">{cmp.error}</Notice>;
 
   const mine = cmp.data?.comparisons.find((c) => c.test.id === test.id);
   if (!mine) {
     return (
       <div className={s.expandoEmpty}>
-        {test.verification_status && test.verification_status !== "verified" ? (
-          <>
-            This result reports identifier <strong>{test.gs1_path}</strong> as{" "}
-            <strong>{test.verification_status}</strong>, so it is not compared against the
-            declaration — it is evidence about a different identifier.
-          </>
-        ) : (
-          <>There is no declaration on this identifier to compare this result against.</>
-        )}
+        {test.verification_status && test.verification_status !== "verified"
+          ? tx.rich("notCompared", {
+              path: test.gs1_path,
+              verification: tx(`verification_${test.verification_status}`),
+            })
+          : tx("noDeclaration")}
       </div>
     );
   }
@@ -440,6 +444,8 @@ function WithdrawTestModal({
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
+  const tx = useT(testsText);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -461,36 +467,34 @@ function WithdrawTestModal({
   return (
     <Modal
       open
-      title="Withdraw this test"
+      title={tx("withdrawThisTest")}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
           <Button variant="danger" disabled={busy} onClick={submit}>
-            {busy ? "Withdrawing…" : "Withdraw test"}
+            {busy ? tx("withdrawing") : tx("withdrawTest")}
           </Button>
         </>
       }
     >
       <div className={s.detailGrid}>
         <Notice tone="info">
-          The test and any result it pulled are <strong>kept</strong> — they stop counting as
-          evidence and disappear from comparisons, but the record that a test was registered
-          remains. A withdrawn test can be explained; a deleted one cannot.
+          {tx.rich("withdrawKept")}
         </Notice>
         <div className={s.versionRow}>
           <span>
             <strong>{test.ticket_number}</strong>
-            <span className={s.sub}> at {test.laboratory_name ?? test.laboratory_id}</span>
+            <span className={s.sub}> {tx("atLaboratory", { laboratory: test.laboratory_name ?? test.laboratory_id })}</span>
           </span>
-          <Chip tone={test.status === "completed" ? "ok" : "neutral"}>{test.status.replace("_", " ")}</Chip>
+          <Chip tone={test.status === "completed" ? "ok" : "neutral"}>{tx(`status_${test.status}`)}</Chip>
         </div>
         <LabelledInput
-          label="Reason"
-          placeholder="wrong ticket"
+          label={tx("reason")}
+          placeholder={tx("reasonPlaceholder")}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          hint="Optional, and worth writing: “wrong ticket” and “sample lost” are different facts."
+          hint={tx("reasonHint")}
         />
         {err && <Notice tone="error">{err}</Notice>}
       </div>
@@ -515,14 +519,15 @@ export interface RegisterTestProps {
  * list. A host that already shows the tests (dpp-app's Molecular tab gathers
  * them per level) mounts this instead of a second copy of the table.
  */
-export function RegisterTest({ gs1Path, onRegistered, label = "Register test here", resourceType = "tests" }: RegisterTestProps) {
+export function RegisterTest({ gs1Path, onRegistered, label, resourceType = "tests" }: RegisterTestProps) {
+  const tx = useT(testsText);
   const { can } = usePrincipal();
   const [open, setOpen] = useState(false);
   const { organisations: labs } = useOrganisationsWithRole("laboratory");
   if (!can(resourceType, "create")) return null;
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>{label}</Button>
+      <Button size="sm" onClick={() => setOpen(true)}>{label ?? tx("registerTestHere")}</Button>
       {open && (
         <RegisterTestModal
           gs1Path={gs1Path}
@@ -548,6 +553,8 @@ function RegisterTestModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const tx = useT(testsText);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const [path, setPath] = useState(gs1Path);
   const pathFixed = Boolean(gs1Path);
@@ -572,41 +579,39 @@ function RegisterTestModal({
   return (
     <Modal
       open
-      title="Register a test"
+      title={tx("registerATest")}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
           <Button onClick={save} disabled={saving || !laboratoryId || !ticket.trim() || !path.trim()}>
-            {saving ? "Registering…" : "Register test"}
+            {saving ? tx("registering") : tx("registerTest")}
           </Button>
         </>
       }
     >
       <div className={s.detailGrid}>
         <Notice tone="info">
-          Registering a test records <strong>which lab holds which ticket</strong> for this
-          identifier. Results are never entered here — they are pulled from the laboratory with
-          that ticket, which is what makes them evidence rather than a claim.
+          {tx.rich("registerInfo")}
         </Notice>
         <LabelledInput
-          label="GS1 path"
+          label={tx("gs1Path")}
           value={path}
           readOnly={pathFixed}
           onChange={(e) => setPath(e.target.value)}
           placeholder="01/08718036001015/10/LOT-2026-BB-001"
-          hint={pathFixed ? undefined : "The identifier the laboratory analysed."}
+          hint={pathFixed ? undefined : tx("gs1PathHint")}
         />
-        <LabelledSelect label="Laboratory" value={laboratoryId} onChange={(e) => setLaboratoryId(e.target.value)}>
-          <option value="">Select a laboratory…</option>
+        <LabelledSelect label={tx("laboratory")} value={laboratoryId} onChange={(e) => setLaboratoryId(e.target.value)}>
+          <option value="">{tx("selectLaboratory")}</option>
           {labs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </LabelledSelect>
         <LabelledInput
-          label="Ticket"
+          label={tx("ticket")}
           placeholder="SIM-OK-0001"
           value={ticket}
           onChange={(e) => setTicket(e.target.value)}
-          hint="The lab's own reference. Unique per lab, not globally."
+          hint={tx("ticketHint")}
         />
         {error && <Notice tone="error">{error}</Notice>}
       </div>

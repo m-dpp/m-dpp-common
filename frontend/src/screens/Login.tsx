@@ -2,6 +2,9 @@ import { ReactNode } from "react";
 import { Button } from "../design/Button";
 import { Card } from "../design/Card";
 import { Notice } from "../design/Notice";
+import { access } from "../i18n/bundles/access";
+import { LanguageSwitch } from "../i18n/LanguageSwitch";
+import { useT } from "../i18n/translate";
 import s from "./Login.module.css";
 
 export interface LoginProps {
@@ -19,8 +22,12 @@ export interface LoginProps {
 
 /** The way in: sign in, or ask for access. */
 export function Login({ productName, tagline, mark, onSignIn, onRegister, error }: LoginProps) {
+  const t = useT(access);
   return (
     <div className={s.page}>
+      <div className={s.lang}>
+        <LanguageSwitch />
+      </div>
       <Card className={s.card}>
         <div className={s.brand}>
           <div className={s.mark}>{mark ?? "DP"}</div>
@@ -33,17 +40,16 @@ export function Login({ productName, tagline, mark, onSignIn, onRegister, error 
         {onSignIn ? (
           <div className={s.actions}>
             <Button variant="primary" size="lg" block onClick={onSignIn}>
-              Sign in
+              {t("signIn")}
             </Button>
             {onRegister && (
               <>
-                <div className={s.or}>no access yet?</div>
+                <div className={s.or}>{t("noAccessYet")}</div>
                 <Button size="lg" block onClick={onRegister}>
-                  Request access
+                  {t("requestAccess")}
                 </Button>
                 <p className={s.hint}>
-                  You create an account and confirm your email address with a code. An administrator then
-                  accepts your request — until that happens you can sign in, but not use the application.
+                  {t("requestHint")}
                 </p>
               </>
             )}
@@ -51,7 +57,7 @@ export function Login({ productName, tagline, mark, onSignIn, onRegister, error 
         ) : (
           !error && (
             <Notice tone="warn">
-              Signing in is not configured on this installation, so there is no way in. Ask whoever runs it.
+              {t("notConfigured")}
             </Notice>
           )
         )}

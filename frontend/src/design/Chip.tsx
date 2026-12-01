@@ -1,4 +1,6 @@
 import { HTMLAttributes, ReactNode } from "react";
+import { common } from "../i18n/bundles/common";
+import { useT } from "../i18n/translate";
 import s from "./Chip.module.css";
 
 export type ChipTone = "neutral" | "ok" | "warn" | "error" | "accent";
@@ -26,12 +28,14 @@ export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 /** Square monospace tag for identifiers, keys, role names. */
-export function Tag({ onRemove, removeLabel = "Remove", className, children, ...rest }: TagProps) {
+export function Tag({ onRemove, removeLabel, className, children, ...rest }: TagProps) {
+  const tc = useT(common);
+  const remove = removeLabel ?? tc("remove");
   return (
     <span className={[s.tag, className ?? ""].join(" ")} {...rest}>
       {children}
       {onRemove && (
-        <button type="button" className={s.tagRemove} onClick={onRemove} aria-label={removeLabel} title={removeLabel}>
+        <button type="button" className={s.tagRemove} onClick={onRemove} aria-label={remove} title={remove}>
           ×
         </button>
       )}

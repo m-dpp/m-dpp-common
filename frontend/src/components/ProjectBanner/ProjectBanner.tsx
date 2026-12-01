@@ -1,5 +1,7 @@
 import { ReactNode } from "react";
 import { Card, CardBody, CardHeader, Chip } from "../../design";
+import { banner } from "../../i18n/bundles/banner";
+import { useT } from "../../i18n/translate";
 import { MDPP_PROJECT, type ProjectConfig } from "./config";
 import s from "./ProjectBanner.module.css";
 
@@ -12,12 +14,27 @@ export interface ProjectBannerProps {
   appNote?: ReactNode;
 }
 
+type BannerKey = keyof typeof banner.en;
+
+/** English sentence → its key in the bundle. The config holds English text;
+ *  this is how the banner finds the same sentence in the reader's language. */
+const KEY_OF_TEXT = new Map<string, BannerKey>(
+  (Object.keys(banner.en) as BannerKey[]).map((k) => [banner.en[k], k]),
+);
+
 /**
  * The project-information banner, shared by every mDPP front-end so the
  * description, partners, funding and contacts are written once. Presentation
  * only — it fetches nothing.
  */
 export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }: ProjectBannerProps) {
+  const t = useT(banner);
+  // Prose that is in the bundle is shown in the reader's language; anything
+  // else (a name, or text of a config an app wrote itself) is shown as given.
+  const tx = (text: string): string => {
+    const key = KEY_OF_TEXT.get(text);
+    return key ? t(key) : text;
+  };
   return (
     <>
       <Card>
@@ -26,8 +43,8 @@ export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }
             <Chip tone="accent">{config.name}</Chip>
             <span className="mdpp-muted mdpp-sm">{config.fullName}</span>
           </span>
-          <h1>{config.tagline}</h1>
-          <p className={s.desc}>{config.description}</p>
+          <h1>{tx(config.tagline)}</h1>
+          <p className={s.desc}>{tx(config.description)}</p>
           {appNote && <p className={s.appNote}>{appNote}</p>}
         </div>
       </Card>
@@ -38,10 +55,10 @@ export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }
             <CardBody className={s.service}>
               <div className={s.serviceHead}>
                 <strong>{svc.name}</strong>
-                {svc.key === currentService && <Chip tone="ok" dot>you are here</Chip>}
+                {svc.key === currentService && <Chip tone="ok" dot>{t("youAreHere")}</Chip>}
               </div>
-              <span className={s.serviceRole}>{svc.role}</span>
-              <p className="mdpp-sm mdpp-text-2">{svc.description}</p>
+              <span className={s.serviceRole}>{tx(svc.role)}</span>
+              <p className="mdpp-sm mdpp-text-2">{tx(svc.description)}</p>
             </CardBody>
           </Card>
         ))}
@@ -49,36 +66,36 @@ export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }
 
       <div className={s.grid2}>
         <Card>
-          <CardHeader title="Consortium partners" />
+          <CardHeader title={t("partnersTitle")} />
           <CardBody className={s.list}>
             {config.partners.map((p) => (
               <div key={p.name} className={s.li}>
                 <span>{p.name}</span>
-                <span className={s.liSub}>{p.role}</span>
+                <span className={s.liSub}>{tx(p.role)}</span>
               </div>
             ))}
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Standards referenced" />
+          <CardHeader title={t("standardsTitle")} />
           <CardBody className={s.list}>
             {config.standards.map((st) => (
               <div key={st.name} className={s.li}>
-                <a href={st.url} target="_blank" rel="noreferrer">{st.name}</a>
-                <span className={s.liSub}>{st.detail}</span>
+                <a href={st.url} target="_blank" rel="noreferrer">{tx(st.name)}</a>
+                <span className={s.liSub}>{tx(st.detail)}</span>
               </div>
             ))}
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Funding" />
+          <CardHeader title={t("fundingTitle")} />
           <CardBody className={s.list}>
-            <p>{config.funding.text}</p>
+            <p>{tx(config.funding.text)}</p>
             {config.funding.note && <span className={s.note}>{config.funding.note}</span>}
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Contact" />
+          <CardHeader title={t("contactTitle")} />
           <CardBody className={s.list}>
             <p>{config.contact.text}</p>
             {config.contact.people.map((c) => (
@@ -91,7 +108,7 @@ export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Contributors" subtitle={`${config.contributors.length}`} />
+          <CardHeader title={t("contributorsTitle")} subtitle={`${config.contributors.length}`} />
           <CardBody className={s.list}>
             {config.contributors.map((c) => (
               <div key={c.name} className={s.li}>
@@ -105,12 +122,12 @@ export function ProjectBanner({ config = MDPP_PROJECT, currentService, appNote }
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Documentation & API" />
+          <CardHeader title={t("linksTitle")} />
           <CardBody className={[s.list, s.links].join(" ")}>
             {config.links.map((l) => (
               <div key={l.href} className={s.li}>
-                <a href={l.href} target={l.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{l.label}</a>
-                {l.description && <span className={s.liSub}>{l.description}</span>}
+                <a href={l.href} target={l.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{tx(l.label)}</a>
+                {l.description && <span className={s.liSub}>{tx(l.description)}</span>}
               </div>
             ))}
           </CardBody>

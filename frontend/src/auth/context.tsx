@@ -1,6 +1,8 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { identityStore } from "../api/identity";
 import { useIdentity } from "../identity/context";
+import { access } from "../i18n/bundles/access";
+import { translate } from "../i18n/translate";
 import { type OidcConfig, completeSignIn, isCallback, signOutUrl, startSignIn } from "./oidc";
 import { authStore, useAccessToken } from "./store";
 
@@ -65,7 +67,7 @@ export function AuthProvider({ clientId, onReturn, children }: AuthProviderProps
         setConfig(cfg);
         authStore.configure(cfg);
       } catch (e) {
-        setError(`Could not ask the identity service how to sign in: ${e instanceof Error ? e.message : String(e)}`);
+        setError(translate(access, "identityUnreachable", { why: e instanceof Error ? e.message : String(e) }));
         setStatus("ready");
         return;
       }
@@ -79,7 +81,7 @@ export function AuthProvider({ clientId, onReturn, children }: AuthProviderProps
           await authStore.renew();
         }
       } catch (e) {
-        setError(`Signing in did not work: ${e instanceof Error ? e.message : String(e)}`);
+        setError(translate(access, "signInFailed", { why: e instanceof Error ? e.message : String(e) }));
       }
       setStatus("ready");
     })();
@@ -92,7 +94,7 @@ export function AuthProvider({ clientId, onReturn, children }: AuthProviderProps
       try {
         await startSignIn(config, { register });
       } catch (e) {
-        setError(`Could not reach the sign-in service: ${e instanceof Error ? e.message : String(e)}`);
+        setError(translate(access, "providerUnreachable", { why: e instanceof Error ? e.message : String(e) }));
       }
     },
     [config],

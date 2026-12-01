@@ -11,6 +11,9 @@ import { Modal } from "../../design/Modal";
 import { Notice } from "../../design/Notice";
 import { Toggle } from "../../design/Toggle";
 import { errorMessage, useAsync } from "../../hooks/useAsync";
+import { common } from "../../i18n/bundles/common";
+import { fibres } from "../../i18n/bundles/fibres";
+import { useT } from "../../i18n/translate";
 import { useMdpp } from "../../mdpp/context";
 import type { FibreNode } from "../../mdpp/types";
 import s from "./mdpp.module.css";
@@ -96,6 +99,8 @@ function resolveOfficial(node: FibreNode, byId: Map<string, FibreNode>): FibreNo
 }
 
 export function FibreTaxonomy({ resourceType = "fibre_nodes" }: FibreTaxonomyProps) {
+  const t = useT(fibres);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const { can } = usePrincipal();
   const [includeRemoved, setIncludeRemoved] = useState(false);
@@ -121,38 +126,31 @@ export function FibreTaxonomy({ resourceType = "fibre_nodes" }: FibreTaxonomyPro
     <div className={s.taxonomyLayout}>
       <Card>
         <CardHeader
-          title="Fibre taxonomy"
-          subtitle={`${all.length} node${all.length === 1 ? "" : "s"}`}
-          actions={mayCreate && <Button size="sm" onClick={() => setCreating(true)}>Add fibre</Button>}
+          title={t("title")}
+          subtitle={t.n("nodes", all.length)}
+          actions={mayCreate && <Button size="sm" onClick={() => setCreating(true)}>{t("addFibre")}</Button>}
         />
         <CardBody>
           <Field label="">
             <Toggle
               checked={includeRemoved}
               onChange={(v) => setIncludeRemoved(v)}
-              label="Show removed nodes"
+              label={t("showRemoved")}
             />
           </Field>
           {nodes.error && (
             <Notice tone="error">
-              {down ? (
-                <>
-                  <strong>The molecular service is not responding.</strong> This app is configured to reach
-                  mdpp at <code>{mdpp.baseUrl}</code>, but the request failed ({nodes.error}). The taxonomy
-                  cannot be shown until it is reachable again — nothing here is missing or deleted. Check that
-                  the mdpp stack is running.
-                </>
-              ) : (
-                <>Could not load the taxonomy: {nodes.error}</>
-              )}
+              {down
+                ? t.rich("serviceDown", { url: mdpp.baseUrl, error: nodes.error })
+                : t("loadFailed", { error: nodes.error })}
             </Notice>
           )}
           {/* an error is not an empty taxonomy — saying "No fibres yet" under it would be a second, false message */}
           {nodes.error ? null : forest.length === 0 ? (
             <EmptyState
               compact
-              title={nodes.loading ? "Loading…" : "No fibres yet"}
-              description="The taxonomy is what declarations and results are expressed in."
+              title={nodes.loading ? tc("loading") : t("empty")}
+              description={t("emptyDescription")}
             />
           ) : (
             <div className={s.tree} role="tree">
@@ -186,8 +184,8 @@ export function FibreTaxonomy({ resourceType = "fibre_nodes" }: FibreTaxonomyPro
         <Card>
           <CardBody>
             <EmptyState
-              title="Select a fibre"
-              description="Pick a node to edit its label, where it sits in the tree, whether it is a legal fibre name, and its tolerance."
+              title={t("selectFibre")}
+              description={t("selectFibreDescription")}
             />
           </CardBody>
         </Card>
@@ -224,6 +222,7 @@ function TreeRow({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const t = useT(fibres);
   const [open, setOpen] = useState(depth < 2);
   const n = tree.node;
   const own = toleranceOf(n);
@@ -247,7 +246,7 @@ function TreeRow({
             type="button"
             className={s.twisty}
             onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
-            aria-label={open ? "Collapse" : "Expand"}
+            aria-label={open ? t("collapse") : t("expand")}
           >
             {open ? "▼" : "▶"}
           </button>
@@ -255,14 +254,14 @@ function TreeRow({
           <span className={s.twistySpacer} />
         )}
         <span className={s.nodeLabel}>{n.label}</span>
-        {n.legal_name && <Tag title="Legally-binding fibre name (EU 1007/2011)">legal</Tag>}
+        {n.legal_name && <Tag title={t("legalTagTitle")}>{t("legalTag")}</Tag>}
         {resolved && (
           <Chip
             className={[s.tolBadge, own === null ? s.inheritedTol : ""].filter(Boolean).join(" ")}
             title={
               own === null
-                ? `±${resolved.value} pp, inherited from ${resolved.from.label}`
-                : `±${resolved.value} pp, set on this fibre`
+                ? t("toleranceInheritedTitle", { value: resolved.value, fibre: resolved.from.label })
+                : t("toleranceOwnTitle", { value: resolved.value })
             }
           >
             ±{resolved.value}
@@ -299,6 +298,8 @@ function NodeEditor({
   onChanged: () => Promise<void>;
   onSelect: (id: string) => void;
 }) {
+  const t = useT(fibres);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(node.label);
@@ -382,7 +383,7 @@ function NodeEditor({
         subtitle={node.slug}
         actions={
           canWrite && !node.removed_at && !editing && (
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Edit</Button>
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>{tc("edit")}</Button>
           )
         }
       />
@@ -390,17 +391,16 @@ function NodeEditor({
         <div className={s.detailGrid}>
           {node.removed_at && (
             <Notice tone="warn">
-              This fibre is removed. It stays readable so existing declarations and results that
-              reference it still resolve.
+              {t("removedNotice")}
             </Notice>
           )}
           {error && <Notice tone="error">{error}</Notice>}
 
           {editing ? (
             <>
-              <LabelledInput label="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
-              <LabelledSelect label="Parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-                <option value="">— a root fibre —</option>
+              <LabelledInput label={t("label")} value={label} onChange={(e) => setLabel(e.target.value)} />
+              <LabelledSelect label={t("parent")} value={parentId} onChange={(e) => setParentId(e.target.value)}>
+                <option value="">{t("rootFibre")}</option>
                 {all
                   .filter((n) => !descendantIds.has(n.id) && !n.removed_at)
                   .sort((a, b) => a.label.localeCompare(b.label))
@@ -409,20 +409,20 @@ function NodeEditor({
                   ))}
               </LabelledSelect>
               <Field
-                label="Legal fibre name"
-                hint="A legally-binding name under EU 1007/2011. The official-fibre verdict resolves to the nearest ancestor-or-self carrying this flag."
+                label={t("legalFibreName")}
+                hint={t("legalFibreNameHint")}
               >
-                <Toggle checked={legal} onChange={setLegal} label={legal ? "Yes" : "No"} />
+                <Toggle checked={legal} onChange={setLegal} label={legal ? tc("yes") : tc("no")} />
               </Field>
               <LabelledInput
-                label="Legal reference"
+                label={t("legalReference")}
                 placeholder="Reg. (EU) No 1007/2011, Annex I"
                 value={legalRef}
                 onChange={(e) => setLegalRef(e.target.value)}
               />
               <Field
-                label="Attributes"
-                hint={`"${TOLERANCE_KEY}" (absolute percentage points) is what every quantity verdict is measured against, and is inherited by descendants that do not set their own.`}
+                label={t("attributes")}
+                hint={t("attributesHint", { key: TOLERANCE_KEY })}
               >
                 <AttrsEditor value={attrs} mode="edit" onChange={setAttrs} />
               </Field>
@@ -430,32 +430,32 @@ function NodeEditor({
           ) : (
             <>
               <div className={s.versionRow}>
-                <span>Official fibre name</span>
+                <span>{t("officialFibreName")}</span>
                 <span>
                   {official
                     ? official.id === node.id
-                      ? <Chip tone="ok" dot>this fibre is a legal name</Chip>
+                      ? <Chip tone="ok" dot>{t("thisIsLegalName")}</Chip>
                       : <Chip tone="ok">{official.label}</Chip>
-                    : <Chip tone="warn">none in this branch</Chip>}
+                    : <Chip tone="warn">{t("noneInBranch")}</Chip>}
                 </span>
               </div>
               <div className={s.versionRow}>
-                <span>Tolerance applied</span>
+                <span>{t("toleranceApplied")}</span>
                 <span>
                   {resolved ? (
                     <span className="mdpp-row" style={{ gap: 6 }}>
-                      <Chip tone="accent">±{resolved.value} pp</Chip>
+                      <Chip tone="accent">{t("tolerancePp", { value: resolved.value })}</Chip>
                       {ownTolerance === null
-                        ? <span className={s.sub}>inherited from {resolved.from.label}</span>
-                        : <span className={s.sub}>set on this fibre</span>}
+                        ? <span className={s.sub}>{t("inheritedFrom", { fibre: resolved.from.label })}</span>
+                        : <span className={s.sub}>{t("setOnThisFibre")}</span>}
                     </span>
                   ) : (
-                    <Chip tone="warn">none — quantity verdicts here read "unknown"</Chip>
+                    <Chip tone="warn">{t("noTolerance")}</Chip>
                   )}
                 </span>
               </div>
-              <Field label="Attributes">
-                <AttrsViewer value={node.attrs ?? {}} emptyText="No attributes on this fibre." />
+              <Field label={t("attributes")}>
+                <AttrsViewer value={node.attrs ?? {}} emptyText={t("noAttributes")} />
               </Field>
             </>
           )}
@@ -464,22 +464,22 @@ function NodeEditor({
 
       {editing ? (
         <CardFooter>
-          <Button variant="ghost" onClick={() => { setEditing(false); setError(null); }}>Cancel</Button>
-          <Button onClick={save} disabled={busy || !label.trim()}>{busy ? "Saving…" : "Save"}</Button>
+          <Button variant="ghost" onClick={() => { setEditing(false); setError(null); }}>{tc("cancel")}</Button>
+          <Button onClick={save} disabled={busy || !label.trim()}>{busy ? t("saving") : tc("save")}</Button>
         </CardFooter>
       ) : (
         (canDelete || node.parent_id) && (
           <CardFooter>
             {node.parent_id && (
               <Button size="sm" variant="ghost" onClick={() => onSelect(node.parent_id!)}>
-                Go to parent
+                {t("goToParent")}
               </Button>
             )}
             {canDelete && !node.removed_at && (
-              <Button size="sm" variant="danger" disabled={busy} onClick={remove}>Remove</Button>
+              <Button size="sm" variant="danger" disabled={busy} onClick={remove}>{tc("remove")}</Button>
             )}
             {canDelete && node.removed_at && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={restore}>Restore</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={restore}>{t("restore")}</Button>
             )}
           </CardFooter>
         )
@@ -501,6 +501,8 @@ function NodeModal({
   onClose: () => void;
   onSaved: (created: FibreNode) => void | Promise<void>;
 }) {
+  const t = useT(fibres);
+  const tc = useT(common);
   const mdpp = useMdpp();
   const [label, setLabel] = useState("");
   const [parent, setParent] = useState(parentId ?? "");
@@ -514,8 +516,8 @@ function NodeModal({
     setError(null);
     try {
       const attrs: Record<string, unknown> = {};
-      const t = Number.parseFloat(tolerance);
-      if (tolerance !== "" && Number.isFinite(t)) attrs[TOLERANCE_KEY] = t;
+      const tol = Number.parseFloat(tolerance);
+      if (tolerance !== "" && Number.isFinite(tol)) attrs[TOLERANCE_KEY] = tol;
       const created = await mdpp.createFibreNode({
         label: label.trim(),
         parent_id: parent || null,
@@ -534,25 +536,25 @@ function NodeModal({
   return (
     <Modal
       open
-      title="Add a fibre"
+      title={t("addFibreTitle")}
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={busy || !label.trim()}>{busy ? "Adding…" : "Add fibre"}</Button>
+          <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
+          <Button onClick={save} disabled={busy || !label.trim()}>{busy ? t("adding") : t("addFibre")}</Button>
         </>
       }
     >
       <div className={s.detailGrid}>
         <LabelledInput
-          label="Label"
+          label={t("label")}
           placeholder="Rambouillet"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          hint="The slug is derived from this and must stay stable — labs reference fibres by slug."
+          hint={t("labelHint")}
         />
-        <LabelledSelect label="Parent" value={parent} onChange={(e) => setParent(e.target.value)}>
-          <option value="">— a root fibre —</option>
+        <LabelledSelect label={t("parent")} value={parent} onChange={(e) => setParent(e.target.value)}>
+          <option value="">{t("rootFibre")}</option>
           {all
             .filter((n) => !n.removed_at)
             .sort((a, b) => a.label.localeCompare(b.label))
@@ -560,18 +562,18 @@ function NodeModal({
               <option key={n.id} value={n.id}>{n.label}</option>
             ))}
         </LabelledSelect>
-        <Field label="Legal fibre name" hint="Only for names that are legally binding under EU 1007/2011.">
-          <Toggle checked={legal} onChange={setLegal} label={legal ? "Yes" : "No"} />
+        <Field label={t("legalFibreName")} hint={t("legalFibreNameCreateHint")}>
+          <Toggle checked={legal} onChange={setLegal} label={legal ? tc("yes") : tc("no")} />
         </Field>
         <LabelledInput
-          label="Tolerance (percentage points)"
+          label={t("toleranceField")}
           type="number"
           min={0}
           step="0.1"
-          placeholder="leave empty to inherit"
+          placeholder={t("tolerancePlaceholder")}
           value={tolerance}
           onChange={(e) => setTolerance(e.target.value)}
-          hint="Leave empty and this fibre inherits the nearest ancestor's tolerance — usually what you want."
+          hint={t("toleranceHint")}
         />
         {error && <Notice tone="error">{error}</Notice>}
       </div>

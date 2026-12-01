@@ -1,4 +1,6 @@
 import { authStore } from "../auth/store";
+import { errors } from "../i18n/bundles/errors";
+import { translate } from "../i18n/translate";
 import { identityStore } from "./identity";
 import type {
   AttrPermission,
@@ -111,7 +113,7 @@ async function send<T>(method: string, url: string, opts: RequestOptions, access
   }
   if (!res.ok) {
     const detail = data && typeof data === "object" && "detail" in (data as Record<string, unknown>) ? (data as Record<string, unknown>).detail : data;
-    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((d) => (d as { msg?: string }).msg ?? JSON.stringify(d)).join("; ") : `HTTP ${res.status}`;
+    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((d) => (d as { msg?: string }).msg ?? JSON.stringify(d)).join("; ") : translate(errors, "httpStatus", { status: res.status });
     throw new ApiError(res.status, detail, message);
   }
   return data as T;
@@ -121,7 +123,7 @@ export class ApiError extends Error {
   status: number;
   detail: unknown;
   constructor(status: number, detail: unknown, message?: string) {
-    super(message ?? (typeof detail === "string" ? detail : `HTTP ${status}`));
+    super(message ?? (typeof detail === "string" ? detail : translate(errors, "httpStatus", { status })));
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;

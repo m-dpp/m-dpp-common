@@ -20,6 +20,9 @@
  * return new arrays so React state stays simple.
  */
 
+import { attrs } from "../../i18n/bundles/attrs";
+import { translate } from "../../i18n/translate";
+
 export type LeafType = "text" | "number" | "quantity" | "boolean" | "date" | "link" | "image";
 export type ComplexType = "object" | "list";
 export type NodeType = LeafType | ComplexType;
@@ -243,10 +246,10 @@ export function parseImportedJson(text: string): Record<string, unknown> {
   try {
     parsed = JSON.parse(text);
   } catch (e) {
-    throw new Error(`Not valid JSON: ${(e as Error).message}`);
+    throw new Error(translate(attrs, "notValidJson", { message: (e as Error).message }));
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("The JSON must be an object — a set of named attributes — not a list or a single value.");
+    throw new Error(translate(attrs, "mustBeObject"));
   }
   return parsed as Record<string, unknown>;
 }

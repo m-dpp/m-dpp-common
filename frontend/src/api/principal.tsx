@@ -115,6 +115,11 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** The principal state, or null outside a PrincipalProvider (the way-in page). */
+export function usePrincipalOptional(): PrincipalState | null {
+  return useContext(Ctx);
+}
+
 export function usePrincipal(): PrincipalState {
   const v = useContext(Ctx);
   if (!v) throw new Error("usePrincipal: wrap the tree in <PrincipalProvider>");

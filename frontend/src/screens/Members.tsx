@@ -12,6 +12,9 @@ import { Notice } from "../design/Notice";
 import { DataTable } from "../design/Table";
 import { Toggle } from "../design/Toggle";
 import { errorMessage, useAsync } from "../hooks/useAsync";
+import { common } from "../i18n/bundles/common";
+import { members as members_ } from "../i18n/bundles/members";
+import { useT } from "../i18n/translate";
 import s from "./UsersAndLinks.module.css";
 
 /**
@@ -25,10 +28,12 @@ import s from "./UsersAndLinks.module.css";
  * is let onto the platform from here.
  */
 export function Members() {
+  const t = useT(members_);
+  const tc = useT(common);
   const api = useIdentity();
   const { principal, refresh: refreshPrincipal } = usePrincipal();
   const orgId = principal?.organisation?.id ?? null;
-  const orgName = principal?.organisation?.name ?? "your organisation";
+  const orgName = principal?.organisation?.name ?? t("yourOrganisation");
   const members = useAsync(() => api.listMembers(), [api, orgId]);
   const [adding, setAdding] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -36,7 +41,7 @@ export function Members() {
   // Yourself, here, is the access you are using: the service refuses to remove
   // it or to withdraw your own admin flag, so the controls say so up front.
   const isSelf = (m: Member) => principal?.sub != null && principal.sub === m.subject.sub;
-  const SELF = "This is the access you are using — ask another administrator.";
+  const SELF = t("self");
 
   async function run(fn: () => Promise<unknown>) {
     setErr(null);
@@ -51,7 +56,7 @@ export function Members() {
 
   async function remove(m: Member) {
     const who = m.subject.display_name || m.subject.email || m.subject.sub;
-    if (!window.confirm(`Remove ${who} from ${orgName}?\n\nThey can no longer act for ${orgName}. Their account, and any other organisation they work for, is untouched.`)) return;
+    if (!window.confirm(t("confirmRemove", { who, org: orgName }))) return;
     await run(() => api.deleteMembership(m.membership_id));
   }
 
@@ -60,19 +65,19 @@ export function Members() {
       {(err || members.error) && <Notice tone="error">{err ?? members.error}</Notice>}
       <Card>
         <CardHeader
-          title={`Members of ${orgName}`}
-          subtitle="The people who may act for this organisation"
-          actions={<Button variant="primary" size="sm" onClick={() => setAdding(true)}>＋ Add a member</Button>}
+          title={t("title", { org: orgName })}
+          subtitle={t("subtitle")}
+          actions={<Button variant="primary" size="sm" onClick={() => setAdding(true)}>{t("addMember")}</Button>}
         />
         <CardBody flush>
           <DataTable
             rows={members.data ?? []}
             rowKey={(m) => m.membership_id}
-            empty={<EmptyState title="No members yet" />}
+            empty={<EmptyState title={t("empty")} />}
             columns={[
               {
                 key: "who",
-                header: "Who",
+                header: t("who"),
                 render: (m) => (
                   <div className={s.sub}>
                     <strong>{m.subject.display_name || m.subject.email || m.subject.sub}</strong>
@@ -85,21 +90,21 @@ export function Members() {
                 header: "",
                 render: (m) =>
                   m.subject.active === false ? (
-                    <Chip title="Switched off by a platform administrator">deactivated</Chip>
+                    <Chip title={t("deactivatedHint")}>{t("deactivated")}</Chip>
                   ) : m.subject.has_account === false ? (
-                    <span className="mdpp-faint">not signed in yet</span>
+                    <span className="mdpp-faint">{t("notSignedInYet")}</span>
                   ) : null,
               },
               {
                 key: "admin",
-                header: "Administrator",
+                header: t("administrator"),
                 render: (m) => (
-                  <span title={isSelf(m) && m.is_org_admin ? SELF : "May manage this organisation's members and its record"}>
+                  <span title={isSelf(m) && m.is_org_admin ? SELF : t("administratorHint")}>
                     <Toggle
                       checked={m.is_org_admin}
                       disabled={isSelf(m) && m.is_org_admin}
                       onChange={(v) => void run(() => api.setMembershipOrgAdmin(m.membership_id, v))}
-                      label={m.is_org_admin ? "Yes" : "No"}
+                      label={m.is_org_admin ? tc("yes") : tc("no")}
                     />
                   </span>
                 ),
@@ -109,8 +114,8 @@ export function Members() {
                 header: "",
                 align: "right",
                 render: (m) => (
-                  <Button size="sm" variant="danger" disabled={isSelf(m)} title={isSelf(m) ? SELF : `Remove from ${orgName}`} onClick={() => void remove(m)}>
-                    Remove
+                  <Button size="sm" variant="danger" disabled={isSelf(m)} title={isSelf(m) ? SELF : t("removeFrom", { org: orgName })} onClick={() => void remove(m)}>
+                    {tc("remove")}
                   </Button>
                 ),
               },
@@ -124,6 +129,8 @@ export function Members() {
 }
 
 function AddMemberModal({ open, orgName, onClose, onDone }: { open: boolean; orgName: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const t = useT(members_);
+  const tc = useT(common);
   const api = useIdentity();
   const [email, setEmail] = useState("");
   const [isOrgAdmin, setIsOrgAdmin] = useState(false);
@@ -152,22 +159,21 @@ function AddMemberModal({ open, orgName, onClose, onDone }: { open: boolean; org
     <Modal
       open={open}
       onClose={onClose}
-      title={`Add a member to ${orgName}`}
+      title={t("addTitle", { org: orgName })}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={submit}>Add member</Button>
+          <Button variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
+          <Button variant="primary" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={submit}>{t("addSubmit")}</Button>
         </>
       }
     >
       {err && <Notice tone="error">{err}</Notice>}
       <Notice tone="info">
-        The person must already have access to the platform. Someone new first chooses <strong>Request access</strong> and
-        is accepted by a platform administrator; after that you can add them here.
+        {t.rich("addInfo")}
       </Notice>
-      <LabelledInput label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@organisation.example" autoFocus />
-      <Field label="May administer this organisation">
-        <Toggle checked={isOrgAdmin} onChange={setIsOrgAdmin} label={isOrgAdmin ? "Yes" : "No"} />
+      <LabelledInput label={t("email")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} autoFocus />
+      <Field label={t("mayAdminister")}>
+        <Toggle checked={isOrgAdmin} onChange={setIsOrgAdmin} label={isOrgAdmin ? tc("yes") : tc("no")} />
       </Field>
     </Modal>
   );
