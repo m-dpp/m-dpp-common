@@ -282,6 +282,9 @@ entity-agnostic.
   (shared computers) and ends the PROVIDER's session; a remembered organisation the person is not a
   member of is dropped, not obeyed. There is no identity picker: the development identity
   (`X-Dev-Sub`, `AUTH_DEV_IDENTITY`) was removed entirely the same day — everyone signs in.
+- 2026-12-01: `Members` screen — what an org admin gets instead of Users & links: the people of the
+  organisation they act for, add by email address, admin toggle, remove. The apps show it when
+  `principal.is_org_admin && !can("subjects","list")`, so a platform admin sees only Users & links.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is
