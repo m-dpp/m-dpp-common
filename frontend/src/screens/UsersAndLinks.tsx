@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIdentity } from "../identity/context";
 import { usePrincipal } from "../api/principal";
-import type { Subject } from "../api/types";
+import type { JoinRequest, Subject } from "../api/types";
 import { RoleChips } from "../components/RoleChips";
 import { Button } from "../design/Button";
 import { Card, CardBody, CardHeader } from "../design/Card";
@@ -16,9 +16,16 @@ import { errorMessage, useAsync } from "../hooks/useAsync";
 import s from "./UsersAndLinks.module.css";
 
 /**
- * Subjects (identities) and the organisation each one represents. A subject
- * represents exactly one organisation; the organisation's roles are the subject's
- * authority. Subjects are entered by hand until a real identity provider exists.
+ * The people of this installation: who is waiting to be let in, who is in, and
+ * which organisations each may act for.
+ *
+ * Everything about a person is managed HERE and never in the identity
+ * provider's console: accepting or rejecting a request, linking organisations,
+ * deactivating, removing. The parts of those that live at the provider — an
+ * account disabled or deleted — are done for the administrator by m-dpp-identity.
+ *
+ * A person may act for several organisations, one at a time; their authority is
+ * that organisation's roles, never a mix.
  */
 export interface UsersAndLinksProps {
   /** The resource type the host's policy uses for subjects and memberships. */
@@ -31,6 +38,9 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
   const mayCreate = can(resourceType, "create");
   const mayDelete = can(resourceType, "delete");
   const subjects = useAsync(() => api.listSubjects(), [api]);
+  // the queue: people with an account and no access yet
+  const requests = useAsync(() => api.listJoinRequests(), [api]);
+  const [accepting, setAccepting] = useState<JoinRequest | null>(null);
   const orgs = useAsync(() => api.listOrganisations(), [api]);
   const roles = useAsync(() => api.listRoles(), [api]);
 
@@ -48,8 +58,28 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
   const SELF_UNLINK = "You cannot unlink yourself from the organisation you are acting as — it is the access you are using. Ask another administrator.";
 
   async function changed() {
-    await subjects.reload();
+    await Promise.all([subjects.reload(), requests.reload()]);
     await refreshPrincipal();
+  }
+
+  async function reject(r: JoinRequest) {
+    if (
+      !window.confirm(
+        `Reject the request from ${r.email}?\n\nTheir account is deleted. Nothing about them is kept; if this is a mistake they can register again.`,
+      )
+    )
+      return;
+    await run(() => api.rejectJoinRequest(r.id));
+  }
+
+  async function remove(x: Subject) {
+    if (
+      !window.confirm(
+        `Remove ${x.display_name || x.sub}?\n\nTheir memberships go with them${x.has_account ? ", and their sign-in account is deleted" : ""}. This cannot be undone — to switch someone off for a while, deactivate them instead.`,
+      )
+    )
+      return;
+    await run(() => api.deleteSubject(x.id));
   }
 
   async function run(fn: () => Promise<unknown>) {
@@ -64,46 +94,91 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
 
   return (
     <>
-      <Notice tone="dev">
-        No identity provider is connected yet, so subjects are created here by hand. The <code>sub</code> is what a validated token will carry later; everything else about access stays the same.
-      </Notice>
+      {(err || subjects.error) && <Notice tone="error">{err ?? subjects.error}</Notice>}
+
+      {/* Shown only when somebody is waiting: an empty queue is not news. */}
+      {(requests.data?.length ?? 0) > 0 && (
+        <Card>
+          <CardHeader
+            title="Requests to join"
+            subtitle={`${requests.data!.length} waiting — each registered and confirmed their email address`}
+          />
+          <CardBody flush>
+            <DataTable
+              rows={requests.data ?? []}
+              rowKey={(r) => r.id}
+              columns={[
+                {
+                  key: "who",
+                  header: "Who",
+                  render: (r) => (
+                    <div className={s.sub}>
+                      <strong>{r.name || r.email}</strong>
+                      <span className={s.subId}>{r.email}</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "when",
+                  header: "Asked",
+                  render: (r) => <span className="mdpp-muted">{r.requested_at ? new Date(r.requested_at).toLocaleString() : "—"}</span>,
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right",
+                  render: (r) => (
+                    <div className={s.actions}>
+                      {mayCreate && (
+                        <Button size="sm" variant="primary" onClick={() => setAccepting(r)}>
+                          Accept…
+                        </Button>
+                      )}
+                      {mayDelete && (
+                        <Button size="sm" variant="danger" onClick={() => void reject(r)} title="Their account is deleted">
+                          Reject
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </CardBody>
+        </Card>
+      )}
       <Card>
         <CardHeader
           title="Users & links"
-          subtitle={subjects.data ? `${subjects.data.length} subjects` : undefined}
+          subtitle={subjects.data ? `${subjects.data.length} people` : undefined}
           actions={
             mayCreate && (
               <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-                ＋ New subject
+                ＋ Invite someone
               </Button>
             )
           }
         />
         <CardBody flush>
-          {(err || subjects.error) && (
-            <div style={{ padding: 12 }}>
-              <Notice tone="error">{err ?? subjects.error}</Notice>
-            </div>
-          )}
           <DataTable
             rows={subjects.data ?? []}
             rowKey={(x) => x.id}
-            empty={<EmptyState compact title={subjects.loading ? "Loading…" : "No subjects yet"} description="Create a subject, then link it to the organisation it represents." />}
+            empty={<EmptyState compact title={subjects.loading ? "Loading…" : "Nobody yet"} description="People appear here when you accept their request to join, or invite them by email address." />}
             columns={[
               {
                 key: "subject",
-                header: "Subject",
+                header: "Person",
                 render: (x) => (
                   <div className={s.sub}>
                     <span className="mdpp-row">
                       <strong>{x.display_name || x.sub}</strong>
-                      {principal?.sub === x.sub && <Chip tone="accent">acting</Chip>}
+                      {principal?.sub === x.sub && <Chip tone="accent">you</Chip>}
+                      {x.active === false && <Chip tone="warn" title="Cannot use the application until reactivated">deactivated</Chip>}
+                      {x.active !== false && x.has_account === false && (
+                        <Chip title="Invited, and has not signed in yet. They get in by registering with this email address.">not signed in yet</Chip>
+                      )}
                     </span>
-                    <span className={s.subId}>
-                      {/* the development convention uses the email as the sub, so say which is which */}
-                      <span className="mdpp-muted">id </span>{x.sub}
-                      {x.email ? <><span className="mdpp-muted"> · email </span>{x.email}</> : ""}
-                    </span>
+                    <span className={s.subId}>{x.email || x.sub}</span>
                   </div>
                 ),
               },
@@ -112,7 +187,7 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
                 header: "Member of",
                 render: (x) =>
                   x.memberships.length === 0 ? (
-                    <span className="mdpp-faint">not linked → anonymous</span>
+                    <span className="mdpp-faint">no organisation yet</span>
                   ) : (
                     <div className={s.memberships}>
                       {x.memberships.map((m) => (
@@ -168,8 +243,24 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
                         </Button>
                       )}
                       {mayDelete && (
-                        <Button size="sm" variant="danger" disabled={isSelf(x)} onClick={() => run(() => api.deleteSubject(x.id))} title={isSelf(x) ? SELF_DELETE : "Delete subject"}>
-                          Delete
+                        <Button
+                          size="sm"
+                          disabled={isSelf(x)}
+                          onClick={() => run(() => api.setSubjectActive(x.id, x.active === false))}
+                          title={
+                            isSelf(x)
+                              ? "You cannot deactivate yourself — it would remove the access you are using."
+                              : x.active === false
+                                ? "Let them use the application again, with the memberships they had"
+                                : "Switch them off: they keep their memberships and cannot sign in until reactivated"
+                          }
+                        >
+                          {x.active === false ? "Reactivate" : "Deactivate"}
+                        </Button>
+                      )}
+                      {mayDelete && (
+                        <Button size="sm" variant="danger" disabled={isSelf(x)} onClick={() => void remove(x)} title={isSelf(x) ? SELF_DELETE : "Remove this person and their sign-in account"}>
+                          Remove
                         </Button>
                       )}
                     </div>
@@ -182,6 +273,12 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
         </CardBody>
       </Card>
 
+      <AcceptModal
+        request={accepting}
+        organisations={orgs.data ?? []}
+        onClose={() => setAccepting(null)}
+        onDone={async () => { setAccepting(null); await changed(); }}
+      />
       <CreateSubjectModal open={creating} onClose={() => setCreating(false)} onCreated={async () => { setCreating(false); await changed(); }} />
       <LinkModal
         subject={linking}
@@ -195,14 +292,12 @@ export function UsersAndLinks({ resourceType = "subjects" }: UsersAndLinksProps)
 
 function CreateSubjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => Promise<void> }) {
   const api = useIdentity();
-  const [sub, setSub] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (open) {
-      setSub("");
       setName("");
       setEmail("");
       setErr(null);
@@ -212,7 +307,9 @@ function CreateSubjectModal({ open, onClose, onCreated }: { open: boolean; onClo
     setBusy(true);
     setErr(null);
     try {
-      await api.createSubject({ sub: sub.trim(), display_name: name.trim() || null, email: email.trim() || null });
+      // the handle IS the email address: it is what the person will confirm when
+      // they register, and that confirmation is what lets them in
+      await api.createSubject({ sub: email.trim(), display_name: name.trim() || null, email: email.trim() });
       await onCreated();
     } catch (e) {
       setErr(errorMessage(e));
@@ -224,18 +321,22 @@ function CreateSubjectModal({ open, onClose, onCreated }: { open: boolean; onClo
     <Modal
       open={open}
       onClose={onClose}
-      title="New subject"
+      title="Invite someone"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !sub.trim()} onClick={submit}>Create</Button>
+          <Button variant="primary" disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={submit}>Invite</Button>
         </>
       }
     >
       {err && <Notice tone="error">{err}</Notice>}
-      <LabelledInput label="sub (subject identifier)" mono value={sub} onChange={(e) => setSub(e.target.value)} placeholder="e.g. alice@byborre.example or an OIDC sub" hint="Unique. This is what the identity provider will assert later." autoFocus />
-      <LabelledInput label="Display name" value={name} onChange={(e) => setName(e.target.value)} />
-      <LabelledInput label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Notice tone="info">
+        No mail is sent. Tell them to open the application and choose <strong>Request access</strong>: when they
+        register with this address and confirm it, they are in straight away — no approval needed, because you
+        have already given it.
+      </Notice>
+      <LabelledInput label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@organisation.example" autoFocus />
+      <LabelledInput label="Name" value={name} onChange={(e) => setName(e.target.value)} hint="Optional — taken from their account when they first sign in." />
     </Modal>
   );
 }
@@ -278,7 +379,7 @@ function LinkModal({ subject, organisations, onClose, onDone }: { subject: Subje
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={busy || !orgId} onClick={submit}>Add membership</Button>
+          <Button variant="primary" disabled={busy || !orgId} onClick={submit}>Add organisation</Button>
         </>
       }
     >
@@ -302,6 +403,102 @@ function LinkModal({ subject, organisations, onClose, onDone }: { subject: Subje
           This subject already acts for{" "}
           {subject!.memberships.map((m) => m.organisation?.name).filter(Boolean).join(", ")}. Adding
           another does not replace it — they choose which one they are acting for, one at a time.
+        </Notice>
+      )}
+    </Modal>
+  );
+}
+
+
+/**
+ * Accepting a request: the person becomes one of this installation's people,
+ * acting for the organisations chosen here.
+ *
+ * The request itself names no organisation, on purpose — who someone works for
+ * is not theirs to state. Accepting with none chosen is allowed: they are then
+ * known and linked to nothing, and are told so until someone links them.
+ */
+function AcceptModal({ request, organisations, onClose, onDone }: { request: JoinRequest | null; organisations: { id: string; name: string; is_platform?: boolean }[]; onClose: () => void; onDone: () => Promise<void> }) {
+  const api = useIdentity();
+  // organisation id → whether they administer it; absent = not a member
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setChosen({});
+    setErr(null);
+  }, [request]);
+
+  const count = Object.keys(chosen).length;
+  const toggle = (id: string, on: boolean) =>
+    setChosen((prev) => {
+      const next = { ...prev };
+      if (on) next[id] = false;
+      else delete next[id];
+      return next;
+    });
+
+  async function submit() {
+    if (!request) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.acceptJoinRequest(
+        request.id,
+        Object.entries(chosen).map(([organisation_id, is_org_admin]) => ({ organisation_id, is_org_admin })),
+      );
+      await onDone();
+    } catch (e) {
+      setErr(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={request !== null}
+      onClose={onClose}
+      title={`Accept ${request?.name || request?.email || ""}`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={busy} onClick={submit}>
+            {count === 0 ? "Accept without an organisation" : `Accept for ${count} organisation${count === 1 ? "" : "s"}`}
+          </Button>
+        </>
+      }
+    >
+      {err && <Notice tone="error">{err}</Notice>}
+      <div className={s.subId}>{request?.email}</div>
+      <Field
+        label="Which organisations do they work for?"
+        hint="When acting for one of them, they hold exactly that organisation's roles — never a mix of several."
+      >
+        <div className={s.orgChoices}>
+          {organisations.length === 0 && <span className="mdpp-faint">No organisations exist yet — create one first.</span>}
+          {organisations.map((o) => (
+            <div key={o.id} className={s.orgChoice}>
+              <label className={s.orgName}>
+                <input type="checkbox" checked={o.id in chosen} onChange={(e) => toggle(o.id, e.target.checked)} />
+                <span>{o.name}</span>
+                {o.is_platform && <Chip tone="accent" title="Members of the platform organisation administer this installation">platform</Chip>}
+              </label>
+              {o.id in chosen && (
+                <Toggle
+                  checked={chosen[o.id]}
+                  onChange={(v) => setChosen((prev) => ({ ...prev, [o.id]: v }))}
+                  label="may administer it"
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      </Field>
+      {count === 0 && (
+        <Notice tone="info">
+          Without an organisation they can sign in and will be told they are not linked yet. You can add
+          organisations afterwards from the list below.
         </Notice>
       )}
     </Modal>

@@ -3,14 +3,14 @@ import { useAccessToken } from "../auth/store";
 import { useIdentity } from "../identity/context";
 import { useMdppConnection } from "../mdpp/context";
 import { useApi } from "./context";
-import { useActingAs, useActingOrganisation } from "./identity";
+import { useActingOrganisation } from "./identity";
 import type { Principal, ResourceAction } from "./types";
 
 export interface PrincipalState {
   principal: Principal | null;
   loading: boolean;
   error: string | null;
-  /** Re-resolve (after switching identity, or when roles/memberships changed). */
+  /** Re-resolve (after switching organisation, or when roles/memberships changed). */
   refresh: () => Promise<void>;
   /** Resource gate for the UI: hide/disable what the resolved roles may not do. */
   can: (resourceType: string, action: ResourceAction) => boolean;
@@ -51,7 +51,6 @@ export function PrincipalProvider({ children }: { children: ReactNode }) {
   // is not connected. Only an ENABLED connection is asked.
   const mdpp = useMdppConnection();
   const mdppClient = mdpp?.enabled ? mdpp.client : null;
-  const [actingAs] = useActingAs();
   const [actingOrg] = useActingOrganisation();
   // signing in, signing out and a renewed session all change who is asking
   const accessToken = useAccessToken();
@@ -94,7 +93,7 @@ export function PrincipalProvider({ children }: { children: ReactNode }) {
     void refresh();
     // BOTH inputs re-resolve the principal: changing identity changes who you
     // are, and changing organisation changes the authority you hold.
-  }, [refresh, actingAs, actingOrg, accessToken]);
+  }, [refresh, actingOrg, accessToken]);
 
   const value = useMemo<PrincipalState>(
     () => ({

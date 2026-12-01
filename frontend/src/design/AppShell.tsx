@@ -24,7 +24,7 @@ export interface AppShellProps {
   title?: ReactNode;
   subtitle?: ReactNode;
   headerActions?: ReactNode;
-  /** Sidebar footer — where the current user / acting-as switcher lives. */
+  /** Sidebar footer — where the signed-in person and the organisation switch live. */
   sidebarFooter?: ReactNode;
   children: ReactNode;
 }

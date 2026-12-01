@@ -15,9 +15,8 @@ from sqlalchemy.orm import DeclarativeBase
 
 from m_dpp_common.auth import (
     ACTING_ORGANISATION_HEADER,
-    DEV_IDENTITY_HEADER,
     acting_organisation,
-    dev_identity,
+    bearer_token,
 )
 from m_dpp_common.rbac import (
     AttrPermissionMixin,
@@ -38,11 +37,15 @@ class ResourcePermission(ResourcePermissionMixin, Base): pass
 
 # ── the two request-scoped sources ───────────────────────────────────────
 
-async def test_dev_identity_header_name_and_blank_handling():
-    assert DEV_IDENTITY_HEADER == "X-Dev-Sub"
-    assert await dev_identity(None) is None
-    assert await dev_identity("   ") is None
-    assert await dev_identity(" alice ") == "alice"
+async def test_the_access_token_is_the_only_identity_source():
+    """No header lets a request simply NAME who it is. There used to be one
+    (`X-Dev-Sub`); it is gone, and this pins that it stays gone."""
+    import m_dpp_common.auth as auth
+
+    assert not hasattr(auth, "dev_identity") and not hasattr(auth, "DEV_IDENTITY_HEADER")
+    assert await bearer_token(None) is None
+    assert await bearer_token(SimpleNamespace(credentials="  abc.def  ")) == "abc.def"
+    assert await bearer_token(SimpleNamespace(credentials="   ")) is None
 
 
 async def test_acting_organisation_is_a_separate_header():
@@ -50,7 +53,6 @@ async def test_acting_organisation_is_a_separate_header():
     questions, two mechanisms — conflating them is what makes an acting-as
     switcher a development trick instead of a real control."""
     assert ACTING_ORGANISATION_HEADER == "X-Acting-Org"
-    assert DEV_IDENTITY_HEADER != ACTING_ORGANISATION_HEADER
     assert await acting_organisation(None) is None
     assert await acting_organisation("  ") is None
     assert await acting_organisation(" org-id ") == "org-id"

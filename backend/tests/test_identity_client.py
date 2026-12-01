@@ -39,7 +39,7 @@ def _client(handler, **kw) -> IdentityClient:
 
 # ── the client ───────────────────────────────────────────────────────────
 
-async def test_the_service_token_is_sent_and_the_subject_is_named():
+async def test_the_service_token_and_the_acting_organisation_are_sent():
     seen = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -47,9 +47,11 @@ async def test_the_service_token_is_sent_and_the_subject_is_named():
         seen["url"] = str(request.url)
         return httpx.Response(200, json=ALICE)
 
-    p = await _client(handler).resolve_principal("alice", "org-1")
+    p = await _client(handler).resolve_principal("alice-token", "org-1")
     assert seen["token"] == "s3cret"
-    assert "sub=alice" in seen["url"] and "acting_org=org-1" in seen["url"]
+    assert "acting_org=org-1" in seen["url"]
+    # nobody is NAMED in the request: who it is comes from the token alone
+    assert "sub=" not in seen["url"]
     assert p["roles"] == ["economic_operator"]
 
 
@@ -218,7 +220,7 @@ async def test_the_users_token_is_forwarded_beside_the_service_token():
         seen["url"] = str(request.url)
         return httpx.Response(200, json=ALICE)
 
-    await _client(handler).resolve_principal(None, "org-1", token="abc.def.ghi")
+    await _client(handler).resolve_principal("abc.def.ghi", "org-1")
     assert seen["authorization"] == "Bearer abc.def.ghi"   # who the USER is
     assert seen["service"] == "s3cret"                      # which PROCESS is asking
     assert "sub=" not in seen["url"]                        # no development identity was named
@@ -231,7 +233,7 @@ async def test_no_token_sends_no_authorization_header():
         seen["authorization"] = request.headers.get("Authorization")
         return httpx.Response(200, json=ALICE)
 
-    await _client(handler).resolve_principal("alice")
+    await _client(handler).resolve_principal(None)
     assert seen["authorization"] is None
 
 
@@ -242,20 +244,20 @@ async def test_a_token_identity_refuses_is_a_401_not_a_503_and_not_anonymous():
 
     refuse = lambda r: httpx.Response(401, json={"detail": "the session has expired"})  # noqa: E731
     with pytest.raises(InvalidCredential) as e:
-        await _client(refuse).resolve_principal(None, token="old")
+        await _client(refuse).resolve_principal("old")
     assert "expired" in str(e.value)
 
     get_principal = make_get_principal(client=_client(refuse))
     with pytest.raises(HTTPException) as http:
-        await get_principal(sub=None, acting_org=None, access_token="old")
+        await get_principal(acting_org=None, access_token="old")
     assert http.value.status_code == 401
     assert http.value.headers["WWW-Authenticate"] == "Bearer"
     assert "sign in again" in http.value.detail
 
 
 async def test_two_people_never_share_a_cache_entry():
-    """The token is part of the key. Keyed on `(sub, acting_org)` alone, every
-    signed-in person has sub=None and would be handed the first one's principal."""
+    """The token is the key: keyed on the acting organisation alone, every
+    signed-in person would be handed the first one's principal."""
     calls = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -264,9 +266,9 @@ async def test_two_people_never_share_a_cache_entry():
         return httpx.Response(200, json={**ALICE, "sub": f"subject-of-{token}"})
 
     get_principal = make_get_principal(client=_client(handler), cache=PrincipalCache(ttl=60))
-    ada = await get_principal(sub=None, acting_org=None, access_token="ada-token")
-    bob = await get_principal(sub=None, acting_org=None, access_token="bob-token")
-    again = await get_principal(sub=None, acting_org=None, access_token="ada-token")
+    ada = await get_principal(acting_org=None, access_token="ada-token")
+    bob = await get_principal(acting_org=None, access_token="bob-token")
+    again = await get_principal(acting_org=None, access_token="ada-token")
     assert ada["sub"] == "subject-of-ada-token" and bob["sub"] == "subject-of-bob-token"
     assert again is ada
     assert calls == ["ada-token", "bob-token"]              # the third was served from the cache
@@ -276,5 +278,5 @@ async def test_a_refused_token_is_never_cached():
     answers = [httpx.Response(401, json={"detail": "expired"}), httpx.Response(200, json=ALICE)]
     get_principal = make_get_principal(client=_client(lambda r: answers.pop(0)), cache=PrincipalCache(ttl=60))
     with pytest.raises(HTTPException):
-        await get_principal(sub=None, acting_org=None, access_token="t")
-    assert (await get_principal(sub=None, acting_org=None, access_token="t"))["sub"] == "alice"
+        await get_principal(acting_org=None, access_token="t")
+    assert (await get_principal(acting_org=None, access_token="t"))["sub"] == "alice"

@@ -11,8 +11,9 @@ export interface AccessPendingProps {
   /**
    * `request`: the account exists and nobody has accepted it yet.
    * `organisation`: accepted, but not yet linked to an organisation to act for.
+   * `deactivated`: an administrator has switched this person off.
    */
-  stage: "request" | "organisation";
+  stage: "request" | "organisation" | "deactivated";
   /** Ask again — an administrator may have acted in the meantime. */
   onCheck: () => Promise<void>;
   onSignOut: () => void;
@@ -43,16 +44,20 @@ export function AccessPending({ productName, mark, email, stage, onCheck, onSign
       <Card className={s.card}>
         <div className={s.brand}>
           <div className={s.mark}>{mark ?? "DP"}</div>
-          <h1>{stage === "request" ? "Waiting for approval" : "Almost there"}</h1>
+          <h1>{stage === "request" ? "Waiting for approval" : stage === "organisation" ? "Almost there" : "Account deactivated"}</h1>
           <div className={s.tagline}>{productName}</div>
         </div>
         <p className={s.lead}>
           {stage === "request"
             ? "Your request to join has been received. An administrator has to accept it before you can use the application."
-            : "Your request was accepted, but you are not linked to an organisation yet. An administrator still has to say who you work for."}
+            : stage === "organisation"
+              ? "Your request was accepted, but you are not linked to an organisation yet. An administrator still has to say who you work for."
+              : "An administrator has deactivated your account, so you cannot use the application. Nothing of yours was removed."}
         </p>
         <p className={s.hint}>
-          There is nothing more for you to do. You can close this page and sign in again later.
+          {stage === "deactivated"
+            ? "If you think this is a mistake, contact an administrator of this installation."
+            : "There is nothing more for you to do. You can close this page and sign in again later."}
         </p>
         {email && (
           <div className={s.who}>

@@ -3,7 +3,7 @@
 Two different questions, answered by two different mechanisms, and they must not
 be conflated:
 
-* *Who is this request?* — the identity source (``dev_identity``, later a JWT).
+* *Who is this request?* — the access token (``bearer_token``).
   Not the caller's to choose: it is proved.
 * *Which of my organisations am I acting for?* — **this** module. It IS the
   caller's to choose, freely and at any moment, among the memberships they hold.
@@ -17,9 +17,8 @@ Choosing an organisation confers nothing by itself — ``resolve_principal``
 refuses a choice the subject holds no membership for. This is a *selector*, not
 a credential.
 
-The header is the development transport. With a real IdP this becomes a session
-or token claim; nothing downstream changes, because downstream only ever sees
-the resolved principal.
+It travels in a header beside the access token rather than inside it, because
+it changes without signing in again: switching organisation is a click.
 """
 
 from fastapi import Security

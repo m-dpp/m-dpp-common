@@ -82,6 +82,8 @@ export interface Subject {
    *  subject may exist before that: created by an administrator, and claimed at
    *  the first sign-in with that confirmed email address. */
   has_account?: boolean;
+  /** False while an administrator has deactivated the person. */
+  active?: boolean;
   /** Every organisation this subject may act for. */
   memberships: SubjectMembership[];
   /** Every role held in SOME organisation, for display only. Authority is
@@ -93,6 +95,16 @@ export interface SubjectCreate {
   sub: string;
   email?: string | null;
   display_name?: string | null;
+}
+
+/** Someone who has an account and no access yet: they registered, confirmed
+ *  their email address, and are waiting for an administrator. A request names
+ *  no organisation — the administrator decides that when accepting. */
+export interface JoinRequest {
+  id: string;
+  email: string;
+  name: string | null;
+  requested_at: string | null;
 }
 
 export interface Membership {
@@ -110,7 +122,7 @@ export interface Principal {
   sub: string | null;
   anonymous: boolean;
   reason: string | null;
-  subject: { id: string; sub: string; email: string | null; display_name: string | null } | null;
+  subject: { id: string; sub: string; email: string | null; display_name: string | null; has_account?: boolean; active?: boolean } | null;
   /** The organisation currently being acted for. Its `id` is issued by
    *  m-dpp-identity and means the same thing to every service. */
   organisation: { id: string; name: string; is_platform: boolean } | null;
@@ -230,8 +242,6 @@ export interface IdentityAbout {
   auth?: {
     /** Where a browser is sent to sign in; null when sign-in is not configured. */
     oidc: { issuer: string } | null;
-    /** Whether the development identity picker may be shown. */
-    dev_identity: boolean;
   };
 }
 
