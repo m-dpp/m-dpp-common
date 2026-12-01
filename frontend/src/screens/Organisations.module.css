@@ -9,3 +9,9 @@
 .two { display: grid; grid-template-columns: 140px 1fr; gap: 8px; align-items: end; }
 .roleRow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .inactive { opacity: 0.6; }
+
+/* signing keys */
+.keyRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
+.keyKid { font-family: var(--mdpp-mono); font-size: var(--mdpp-fs-sm); font-weight: 600; }
+.keyCopy { border: none; background: none; padding: 0; color: var(--mdpp-accent); cursor: pointer; font-size: var(--mdpp-fs-xs); }
+.keyInput { width: 100%; font-family: var(--mdpp-mono); font-size: var(--mdpp-fs-xs); padding: 8px; border: 1px solid var(--mdpp-border); border-radius: var(--mdpp-radius); background: var(--mdpp-surface); color: var(--mdpp-text); resize: vertical; }

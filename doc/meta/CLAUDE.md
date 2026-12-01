@@ -295,6 +295,9 @@ entity-agnostic.
   data (role labels, organisation and fibre names), server error text, proper names. The apps keep
   their own bundles in their `src/i18n/`; menu labels are keys of the shared `navText` bundle.
 - 2026-12-01: The "Invite someone" button and `createSubject` are gone, at the owner's request.
+- 2026-12-01: `IdentityClient.list_organisation_keys`; `OrganisationKeys` (the "Signing keys"
+  section of an organisation: list, register, revoke — public keys only) and `SignatureChip`
+  (signed / not signed / signature invalid) wherever a test result is shown.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is
