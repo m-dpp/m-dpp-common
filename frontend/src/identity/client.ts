@@ -7,9 +7,9 @@
  * same-origin and no CORS is involved, exactly as `/api` does for its own
  * backend and `/mdpp-api` for mdpp.
  *
- * Identity travels the same way as on the other clients — the shared
- * `identityStore` feeds the same headers — so switching "acting as" switches it
- * for every API at once.
+ * Credentials travel the same way as on the other clients — the signed-in
+ * session and the shared `identityStore` feed the same headers — so switching
+ * organisation switches it for every API at once.
  *
  * **This client never holds the service token.** The token is how an app's
  * *backend* proves it is a trusted process, and a browser must never be able to
@@ -23,6 +23,7 @@ import type { RbacApi } from "../api/client";
 import type {
   IdentityAbout,
   IdentityEvent,
+  JoinRequest,
   LabConfig,
   Membership,
   Organisation,
@@ -73,6 +74,16 @@ export interface IdentityApiClient extends RbacApi {
   listSubjects(): Promise<Subject[]>;
   createSubject(body: SubjectCreate): Promise<Subject>;
   deleteSubject(id: string): Promise<void>;
+  /** Deactivate (or reactivate) a person: they keep their memberships and
+   *  resolve to nobody, at once; their account is disabled at the provider. */
+  setSubjectActive(id: string, active: boolean): Promise<Subject>;
+
+  // people waiting to be let in
+  listJoinRequests(): Promise<JoinRequest[]>;
+  /** Make the person a subject, linked to the organisations named. */
+  acceptJoinRequest(id: string, memberships: { organisation_id: string; is_org_admin: boolean }[]): Promise<Subject>;
+  /** Turn them away. Their account is DELETED at the identity provider. */
+  rejectJoinRequest(id: string): Promise<void>;
   listMemberships(opts?: { subjectId?: string; organisationId?: string }): Promise<Membership[]>;
   createMembership(subjectId: string, organisationId: string, isOrgAdmin?: boolean): Promise<Membership>;
   setMembershipOrgAdmin(id: string, isOrgAdmin: boolean): Promise<Membership>;
@@ -92,8 +103,6 @@ export interface IdentityApiClient extends RbacApi {
 export interface IdentityClientOptions {
   /** Relative path the host proxies to identity. Never a host:port. */
   baseUrl?: string;
-  getIdentity?: () => string | null;
-  identityHeader?: string;
   getActingOrganisation?: () => string | null;
   fetchImpl?: typeof fetch;
 }
@@ -109,8 +118,6 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
   ) =>
     requestJson<T>(method, `${base}${path}${queryString(query)}`, {
       body,
-      getIdentity: opts.getIdentity ?? identityStore.get,
-      identityHeader: opts.identityHeader,
       getActingOrganisation: opts.getActingOrganisation ?? identityStore.getOrganisation,
       fetchImpl: opts.fetchImpl,
     });
@@ -143,6 +150,11 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
     listSubjects: () => req("GET", "/subjects"),
     createSubject: (b) => req("POST", "/subjects", b),
     deleteSubject: (id) => req("DELETE", `/subjects/${id}`),
+    setSubjectActive: (id, active) => req("PATCH", `/subjects/${id}`, { active }),
+
+    listJoinRequests: () => req("GET", "/join-requests"),
+    acceptJoinRequest: (id, memberships) => req("POST", `/join-requests/${id}/accept`, { memberships }),
+    rejectJoinRequest: (id) => req("POST", `/join-requests/${id}/reject`),
     listMemberships: (o) =>
       req("GET", "/memberships", undefined, {
         subject_id: o?.subjectId,

@@ -49,7 +49,7 @@ are public" is a far worse diagnosis than "identity is down".
 Principal resolution is on the hot path of every request that needs to know who is asking, so
 without a cache one page of thirty API calls is thirty round trips. `PrincipalCache` holds an
 answer for a few seconds (`IDENTITY_PRINCIPAL_CACHE_TTL`, default 5), keyed on
-`(sub, acting_org)` — long enough to collapse a burst, short enough that a membership change takes
+`(access token, acting_org)` — long enough to collapse a burst, short enough that a membership change takes
 effect while the administrator is still looking at the screen.
 
 Negative answers are cached on the same terms: an unknown subject is a question asked just as often
@@ -67,14 +67,18 @@ that exits.
 
 The two request-scoped sources the seam resolves *from*, and only those:
 
-- `m_dpp_common.auth.dev_identity` — the `X-Dev-Sub` header. **The one temporary piece.** Swapping
-  to real authentication means passing a JWT-validating dependency to `make_get_principal`.
-- `m_dpp_common.auth.acting_organisation` — the `X-Acting-Org` selector. **Not temporary.** Which
-  of your organisations you act for is your choice to make, and it survives real authentication
-  unchanged — it just travels in a session or token claim instead of a header.
+- `m_dpp_common.auth.bearer_token` — the OIDC access token from `Authorization: Bearer …`, issued
+  by Keycloak when the person signs in. **The only identity source.** An app does not validate it:
+  it forwards it, with its own `X-Service-Token`, to identity's `GET /principal`, and identity is
+  the one service that checks it. No token is the anonymous caller (`public`); a token identity
+  refuses is a 401; an identity provider that cannot be reached is a 503. The development header
+  that let a request simply name a subject (`X-Dev-Sub`) was removed on 2026-12-01 — one identity
+  source is one thing to reason about, and nothing to remember to switch off on a server.
+- `m_dpp_common.auth.acting_organisation` — the `X-Acting-Org` selector
+  (`ACTING_ORGANISATION_HEADER`). Which of your organisations you act for is your choice to make,
+  among the memberships you hold; identity refuses any other.
 
-Keeping them separate is what makes the acting-as switcher a real control rather than a development
-trick: switching context must change authority and ownership without touching who you are, and
+Keeping them separate is what makes the sidebar's organisation switch a real control: switching context must change authority and ownership without touching who you are, and
 changing who you are must not silently carry an organisation over.
 
 ## 2. Roles — dynamic, stored data, and stored in identity

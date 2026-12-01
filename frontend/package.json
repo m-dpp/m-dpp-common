@@ -1,7 +1,7 @@
 {
   "name": "@m-dpp/ui",
   "version": "0.14.6",
-  "description": "Shared admin UI for the mDPP services: design tokens + primitives, AppShell, the generic AttrsEditor, and the admin screens both apps need (Login, Organisations, Users & links, RBAC, acting-as switcher).",
+  "description": "Shared admin UI for the mDPP services: design tokens + primitives, AppShell, the generic AttrsEditor, and the admin screens both apps need (Login, Organisations, Users & links, RBAC, the organisation switch).",
   "private": true,
   "type": "module",
   "sideEffects": [

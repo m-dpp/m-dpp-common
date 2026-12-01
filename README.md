@@ -10,7 +10,7 @@ m-dpp-common/
   frontend/   npm package `@m-dpp/ui`          — design tokens + primitives, AppShell, the
               generic AttrsEditor, the API client contracts (app + identity + mdpp), and the
               admin screens every app needs identically (Login, Organisations, Users & links,
-              RBAC, "acting as")
+              RBAC, the organisation switch)
   doc/meta/   CLAUDE.md / DESIGN.md (system context + this repo's design reference)
 ```
 
@@ -47,7 +47,7 @@ Only cross-cutting *plumbing* that must not diverge between services:
 - `m_dpp_common.db` — async engine / session-factory / `get_db` builders.
 - `m_dpp_common.orm` — `Base`-agnostic SQLAlchemy mixins (UUID PK, timestamps, soft-delete, `attrs`, `apply_attrs_patch`).
 - `m_dpp_common.identity` — the **m-dpp-identity client** and the auth seam built on it (see below): `IdentityClient`, `make_get_principal`, `PrincipalCache`, `wait_for_identity`. This is the whole of an app's runtime dependency on identity.
-- `m_dpp_common.auth` — the two request-scoped sources the seam resolves *from*: the dev identity source (`X-Dev-Sub`) and the acting-organisation selector (`X-Acting-Org`).
+- `m_dpp_common.auth` — the two request-scoped sources the seam resolves *from*: the access token (`bearer_token`, read from `Authorization: Bearer …`) and the acting-organisation selector (`acting_organisation`, `ACTING_ORGANISATION_HEADER` = `X-Acting-Org`). There is no other identity source: the development header that let a request simply name a subject was removed.
 - `m_dpp_common.rbac` — the two-layer **RBAC engine** (resource gate + attribute filter), role seed data, fan-out helpers, and the parametrised **JSON** admin router under `/admin/rbac` (roles, attributes registry, attribute permissions, resource permissions, organisation-roles). The admin *UI* is the shared React screen in `frontend/`; there is no server-rendered dashboard any more.
   - **Roles are data**, and since m-dpp-identity they live *there*. `JRC_ROLES` and `rbac/platform.py` stay here as the one definition identity seeds roles from and the apps seed their default permissions from. An app passes `include_roles=False, include_organisation_roles=False` to `make_rbac_router` and sets `__role_foreign_key__ = False` on its permission models, because it has no local `roles` table to point at.
   - **Attribute rules are keyed `(entity_type, attr_key, role_name)`**; `entity_type` is a coarse, service-chosen string, never a granularity level. Resolve inheritance first, then filter.
@@ -63,16 +63,18 @@ Anything domain-specific: the identity tree (model/variant/batch/item), inherita
 ## The auth seam
 
 ```
-identity source ─┐
- (X-Dev-Sub)     ├──► IdentityClient ──► m-dpp-identity ──► principal
-acting org ──────┘        (HTTP)          subjects · memberships
- (X-Acting-Org)                           organisations · roles
- TEMPORARY: only the identity source
+access token ────┐
+ (Authorization:  ├──► IdentityClient ──► m-dpp-identity ──► principal
+  Bearer …)       │        (HTTP)          validates the token (Keycloak)
+acting org ───────┘                        subjects · memberships
+ (X-Acting-Org)                            organisations · roles
 ```
 
 Two questions, two mechanisms, and they must not be conflated:
 
-- **who is this request?** — the identity source. Not the caller's to choose: it is *proved*.
+- **who is this request?** — the OIDC access token the person received by signing in at Keycloak.
+  Not the caller's to choose: it is *proved*. The app does not validate it; it forwards it, with
+  its own `X-Service-Token`, to identity's `GET /principal`, and only identity checks it.
 - **which of my organisations am I acting for?** — the acting selector. It **is** the caller's to
   choose, among memberships they hold. Identity refuses a choice they do not hold, so it grants
   nothing on its own.
@@ -84,20 +86,23 @@ from m_dpp_common.identity import IdentityClient, make_get_principal, wait_for_i
 
 identity_client = IdentityClient()          # IDENTITY_API_BASE + IDENTITY_SERVICE_TOKEN
 get_principal = make_get_principal(client=identity_client)
-#   make_get_principal(client=..., identity=<jwt dependency>)   ← the production switch
 ```
 
+There is no development switch and no second mode: the same line serves a laptop and a server.
+
 The principal dict is unchanged from a route's point of view: `{sub, anonymous, reason, subject,
-organisation, is_org_admin, organisations, roles, role}`. No identity, an unknown or unlinked
+organisation, is_org_admin, organisations, roles, role}`. No token, an unknown or unlinked
 subject, or an organisation without an active role resolves to the **anonymous role**
-(`RBAC_ANONYMOUS_ROLE`, default `public`) — a floor, never a privileged default.
+(`RBAC_ANONYMOUS_ROLE`, default `public`) — a floor, never a privileged default. A token identity
+refuses (expired, wrong audience, bad signature) is not anonymous: it is a **401**, so the
+front-end knows to sign in again.
 
 **An outage is never a permission change.** If identity cannot be reached, `get_principal` raises
 **503**. It deliberately does not fall back to `public`, which would turn an outage into a silent
 demotion and tell the user their *role* was the problem.
 
 **The cache.** This runs on every request that needs a principal, so the answer is cached for a few
-seconds, keyed on `(sub, acting_org)` — long enough to collapse a burst of calls from one page,
+seconds, keyed on `(access token, acting_org)` — long enough to collapse a burst of calls from one page,
 short enough that a membership change takes effect while the administrator is still looking at the
 screen. `IDENTITY_PRINCIPAL_CACHE_TTL=0` disables it. Failures are never cached, so a blip does not
 lock an app out for the length of the TTL.
@@ -208,14 +213,17 @@ import { ApiProvider, IdentityProvider, PrincipalProvider, AppShell, ActingAsSwi
 ```
 
 **Both providers are required.** `IdentityProvider` is not optional the way `MdppProvider` is: every
-app resolves its principal through identity, and the Organisations, Users & links, Roles and
-acting-as screens have nowhere else to read from. A host that omits it gets a thrown error rather
+app resolves its principal through identity, and the Organisations, Users & links and Roles
+screens and the organisation switch have nowhere else to read from. A host that omits it gets a thrown error rather
 than a degraded mode, because that is a configuration mistake and not a deployment choice.
 
 `useApi()` gives screens the host app's client; `useIdentity()` gives the identity client;
 `usePrincipal()` gives `{principal, can(resource, action), refresh}` so a host can hide or disable
-actions the resolved roles may not perform. `useActingAs()` reads/sets the identity the UI acts as
-(dev only). The shared screens gate themselves with `can()` on a `resourceType` prop
+actions the resolved roles may not perform. `useActingOrganisation()` reads/sets the organisation the
+person acts for (`identityStore.getOrganisation` / `setOrganisation`); *who* they are is never set
+by the UI — it is whoever signed in. `ActingAsSwitcher` (the name is historical) is the sidebar's
+organisation switch: it shows who is signed in, the organisation and its roles, and an "On behalf
+of" select only when the person has more than one organisation. The shared screens gate themselves with `can()` on a `resourceType` prop
 (`Organisations` → `organisations` plus `rolesResourceType` `rbac` for role assignment,
 `UsersAndLinks` → `subjects`, `Rbac` → `rbac`); a host hides nav entries the same way.
 
@@ -309,7 +317,7 @@ const enabled = useMdppEnabled();
 const conn = useMdppConnection();          // { enabled, baseUrl, client } | null
 ```
 
-The base path is **relative** (default `/mdpp-api`), never a host and port: the host app proxies it so everything stays same-origin and no CORS is involved, exactly as `/api` does for its own backend. Identity travels the same way as on the dpp client — both read the shared `identityStore` — so switching "acting as" switches it for both APIs at once.
+The base path is **relative** (default `/mdpp-api`), never a host and port: the host app proxies it so everything stays same-origin and no CORS is involved, exactly as `/api` does for its own backend. Identity travels the same way as on the dpp client — both read the shared `identityStore` — so the access token goes to both, and switching the organisation you act for switches it for both APIs at once.
 
 The client covers declarations (list by prefix/level, current, history, new version, withdraw), tests (list with filters, register with `lab_id` + `ticket`, refresh, result, withdraw), the **comparison** endpoint, batched per-path **counts** for tree annotations, and the fibre taxonomy for the composition picker. `comparisons(paths)` is one request per identifier — mdpp is flat and answers about exactly one — with a path that has nothing on it resolving to `null` rather than rejecting the batch.
 

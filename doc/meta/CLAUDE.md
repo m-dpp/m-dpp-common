@@ -73,10 +73,12 @@ Gone with them: `OrganisationMixin` · `SubjectMixin` / `MembershipMixin` · `ma
 
 ## The identity client (`m_dpp_common.identity`)
 - `IdentityClient` — typed async httpx client; `IDENTITY_API_BASE` + `IDENTITY_SERVICE_TOKEN`.
-- `make_get_principal(client=...)` — the same principal dict as before, resolved over HTTP.
+- `make_get_principal(client=...)` — the same principal dict as before, resolved over HTTP. It
+  forwards the caller's access token (`auth.bearer_token`, the only identity source) and
+  `X-Acting-Org` (`auth.acting_organisation`); identity validates. Refused token → 401.
 - **An outage is 503, never a fallback to `public`** — a fallback turns an outage into a silent
   demotion and blames the user's role.
-- `PrincipalCache` — TTL (default 5s) on `(sub, acting_org)`; failures are never cached.
+- `PrincipalCache` — TTL (default 5s) on `(access token, acting_org)`; failures are never cached.
 - `wait_for_identity` — polls `/health` at startup and **gives up without stopping the boot**.
 
 ## Roles — DYNAMIC (data, not hardcoded), and defined in identity
@@ -135,6 +137,8 @@ entity-agnostic.
   `resolve_principal` (identity → subject → organisation → active roles). Only `dev_identity.py`
   (`X-Dev-Sub`) is temporary. No identity / unknown / unlinked → the anonymous role
   (`RBAC_ANONYMOUS_ROLE`, default `public`), never a privileged default.
+  (Superseded 2026-12-01: the development identity was removed entirely; the access token is the
+  only identity source.)
 - 2026-09-19: a principal carries `roles` (list); the engine applies **union** semantics (allowed
   if any held role allows; readable/writable if any may). `principal["role"]` kept as compat.
 - 2026-09-19 (0.10.0): the RBAC admin router and the subjects router pass the resource gate when
@@ -261,19 +265,23 @@ entity-agnostic.
   validates and decides. SUPERSEDES every note that "the production switch is passing a JWT
   dependency as `identity=`". `InvalidCredential` → 401 (never cached, never anonymous). The
   principal cache key is `(sub, token, acting_org)` — without the token in it every signed-in
-  person (sub=None) would be served the first one's principal.
+  person (sub=None) would be served the first one's principal. (Superseded 2026-12-01: the
+  development identity was removed entirely; the access token is the only identity source, so no
+  dev header is forwarded and the cache key is `(token, acting_org)`.)
 - 2026-12-01: front-end sign-in is hand-written OIDC code flow + PKCE (`src/auth/oidc.ts`), NOT a
   provider SDK: it is the standard and nothing else, and this library is consumed as source by
   three apps, so a dependency here is a dependency in each build. Tokens live in `sessionStorage`
   (`authStore`), renewed before expiry; `requestJson` sends them and retries ONCE after a 401.
   The provider's address comes from identity's `/about` — no front-end carries one.
-- 2026-12-01: `AuthGate` is the one place that sequences way-in → waiting for approval → almost there →
-  "Who are you working for?" → the application, so the apps cannot drift on what a person without
-  access sees. `ChooseOrganisation` exists because the acting organisation decides authority and
-  ownership and used to be discoverable only in the sidebar footer. Sign-out clears the acting
-  organisation (shared computers) and ends the PROVIDER's session; a remembered organisation the
-  person is not a member of is dropped, not obeyed. The identity picker renders only where
-  `auth.devIdentity`.
+- 2026-12-01: `AuthGate` is the one place that sequences way-in → waiting for approval → almost there
+  (or deactivated) → the application, so the apps cannot drift on what a person without access
+  sees. Nobody is asked on whose behalf they work (a "Who are you working for?" page existed for a
+  few hours and was removed as confusing): identity puts a person with several organisations in the
+  first by name and the sidebar's "On behalf of" switches; a member of the platform organisation is
+  a platform administrator and is offered no switch. Sign-out clears the acting organisation
+  (shared computers) and ends the PROVIDER's session; a remembered organisation the person is not a
+  member of is dropped, not obeyed. There is no identity picker: the development identity
+  (`X-Dev-Sub`, `AUTH_DEV_IDENTITY`) was removed entirely the same day — everyone signs in.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

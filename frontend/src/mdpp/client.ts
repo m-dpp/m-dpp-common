@@ -13,14 +13,14 @@
  * host app proxies that path to the mdpp backend so everything stays same-origin
  * and no CORS is involved, exactly as `/api` does for its own backend.
  *
- * Identity travels the same way as on the dpp client — the shared `identityStore`
- * feeds the same dev identity header — so switching "acting as" switches it for
+ * Credentials travel the same way as on the dpp client — the signed-in session
+ * and the shared `identityStore` — so switching organisation switches it for
  * every API at once. The organisation it names is m-dpp-identity's id, which
  * mdpp stores directly: there is one id per organisation now, so a front-end no
  * longer has to translate between two services' ids to speak to both.
  */
 
-import { ApiError, DEFAULT_IDENTITY_HEADER, queryString, requestJson } from "../api/client";
+import { ApiError, queryString, requestJson } from "../api/client";
 import { identityStore } from "../api/identity";
 import type {
   ComparisonResponse,
@@ -45,8 +45,6 @@ export const DEFAULT_MDPP_BASE = "/mdpp-api";
 export interface MdppClientOptions {
   /** Relative path the host proxies to mdpp-app. Never a host:port. */
   baseUrl?: string;
-  getIdentity?: () => string | null;
-  identityHeader?: string;
   getActingOrganisation?: () => string | null;
   fetchImpl?: typeof fetch;
 }
@@ -133,8 +131,6 @@ function encodePath(gs1Path: string): string {
 
 export function createMdppClient(opts: MdppClientOptions = {}): MdppApiClient {
   const base = (opts.baseUrl ?? DEFAULT_MDPP_BASE).replace(/\/+$/, "");
-  const header = opts.identityHeader ?? DEFAULT_IDENTITY_HEADER;
-  const getIdentity = opts.getIdentity ?? identityStore.get;
   // the SAME store the dpp client reads, so switching context switches it for
   // both APIs at once
   const getActingOrganisation = opts.getActingOrganisation ?? identityStore.getOrganisation;
@@ -142,8 +138,6 @@ export function createMdppClient(opts: MdppClientOptions = {}): MdppApiClient {
   const req = <T,>(method: string, path: string, body?: unknown) =>
     requestJson<T>(method, `${base}${path}`, {
       body,
-      getIdentity,
-      identityHeader: header,
       getActingOrganisation,
       fetchImpl: opts.fetchImpl,
     });

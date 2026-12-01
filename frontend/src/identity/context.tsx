@@ -6,8 +6,8 @@ import { DEFAULT_IDENTITY_BASE, IdentityApiClient, createIdentityClient } from "
  * How this front-end reaches m-dpp-identity.
  *
  * Unlike the mdpp connection, this one is **not optional**. Every app resolves
- * its principal through identity, and the shared Organisations, Users & links,
- * Roles and acting-as screens have nowhere else to read from. A host that did
+ * its principal through identity, and the shared Organisations, Users & links
+ * and Roles screens and the organisation switch have nowhere else to read from. A host that did
  * not mount this provider has no identity at all, which is a configuration
  * error rather than a mode — so `useIdentity()` throws rather than degrading.
  */
@@ -27,7 +27,6 @@ export function IdentityProvider({ baseUrl, client, children }: IdentityProvider
       client ??
       createIdentityClient({
         baseUrl: (baseUrl ?? DEFAULT_IDENTITY_BASE).replace(/\/+$/, ""),
-        getIdentity: identityStore.get,
         getActingOrganisation: identityStore.getOrganisation,
       }),
     [baseUrl, client],

@@ -1,8 +1,7 @@
 """The auth seam, resolved through m-dpp-identity.
 
     access token (Authorization: Bearer)   ─┐
-    dev identity (X-Dev-Sub, dev only)     ─┼─→  IdentityClient  →  principal
-    acting organisation (X-Acting-Org)     ─┘
+    acting organisation (X-Acting-Org)     ─┴─→  IdentityClient  →  principal
 
 An app's `get_principal` is built here and is otherwise unchanged from the
 caller's point of view: the same dict, the same keys, the same
@@ -10,15 +9,14 @@ caller's point of view: the same dict, the same keys, the same
 The apps no longer hold `subjects`, `memberships`, `organisations` or `roles`
 tables to resolve it against.
 
-**The app validates nothing itself.** It forwards the access token and the
-development header as it received them; m-dpp-identity validates the token
-against the identity provider and decides whether the development header is
-honoured at all. So the provider's address and signing keys are configured in
-ONE service, and an app needs no change when the provider does.
+**The app validates nothing itself.** It forwards the access token as it
+received it; m-dpp-identity validates it against the identity provider. So the
+provider's address and signing keys are configured in ONE service, and an app
+needs no change when the provider does.
 
 **A cache, and why it is short.** This runs on every request that needs to know
 who is asking, so without a cache a page of thirty API calls is thirty HTTP
-round trips to identity. The cache is keyed on ``(sub, token, acting_org)`` and holds
+round trips to identity. The cache is keyed on ``(token, acting_org)`` and holds
 for a few seconds — long enough to collapse a burst, short enough that a
 membership change takes effect while the administrator is still looking at the
 screen. Negative answers are cached on the same terms: an unknown subject is a
@@ -44,7 +42,6 @@ from fastapi import Depends, HTTPException
 
 from m_dpp_common.auth.acting_organisation import acting_organisation as dev_acting_organisation
 from m_dpp_common.auth.bearer import bearer_token
-from m_dpp_common.auth.dev_identity import identity as dev_identity
 from m_dpp_common.identity.client import IdentityClient, IdentityUnavailable, InvalidCredential
 
 PRINCIPAL_CACHE_TTL_ENV = "IDENTITY_PRINCIPAL_CACHE_TTL"
@@ -92,33 +89,31 @@ class PrincipalCache:
 def make_get_principal(
     *,
     client: IdentityClient,
-    identity=dev_identity,
     acting=dev_acting_organisation,
     token=bearer_token,
     cache: PrincipalCache | None = None,
 ):
     """Build the service's ``get_principal`` FastAPI dependency.
 
-    ``token`` carries the access token and ``identity`` the development header;
-    both answer *who*, and both are forwarded for m-dpp-identity to judge.
-    ``acting`` answers *on whose behalf* — a selector among the subject's own
-    memberships, never a credential.
+    ``token`` carries the access token — *who* — forwarded for m-dpp-identity to
+    validate. ``acting`` answers *on whose behalf*: a selector among the
+    person's own memberships, never a credential.
     """
     principal_cache = cache if cache is not None else PrincipalCache()
 
     async def get_principal(
-        sub: str | None = Depends(identity),
-        acting_org: str | None = Depends(acting),
         access_token: str | None = Depends(token),
+        acting_org: str | None = Depends(acting),
     ) -> dict:
-        # The token is part of the key: two people must never share an entry,
-        # and a renewed token is simply a new question.
-        key = (sub, access_token, acting_org)
+        # The token is the key: two people must never share an entry, and a
+        # renewed token is simply a new question. (No token is the anonymous
+        # caller, which is one entry for everybody — as it should be.)
+        key = (access_token, acting_org)
         cached = principal_cache.get(key)
         if cached is not None:
             return cached
         try:
-            principal = await client.resolve_principal(sub, acting_org, token=access_token)
+            principal = await client.resolve_principal(access_token, acting_org)
         except InvalidCredential as exc:
             # Not cached: the next request may carry a renewed token.
             raise HTTPException(

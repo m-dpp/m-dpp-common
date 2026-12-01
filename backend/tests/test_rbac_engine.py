@@ -180,14 +180,14 @@ async def test_denial_explains_an_unresolved_identity():
     principal = {
         "roles": ["public"],
         "anonymous": True,
-        "reason": "several organisations available — choose one to act as",
+        "reason": "not a member of the requested organisation",
         "organisations": [{"id": "1", "name": "Byborre"}, {"id": "2", "name": "Candour"}],
     }
     db = _db(rows=[SimpleNamespace(role_name="public", resource_type="products", can_create=False)])
     with pytest.raises(HTTPException) as ei:
         await _engine(with_roles=False).check_resource_permission(principal, "create", "products", db)
     detail = ei.value.detail
-    assert "choose one to act as" in detail
+    assert "not a member of the requested organisation" in detail
     assert "Byborre" in detail and "Candour" in detail
 
 

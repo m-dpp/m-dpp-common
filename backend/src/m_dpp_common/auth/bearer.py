@@ -1,8 +1,8 @@
-"""The production identity source: a bearer token from the identity provider.
+"""The identity source: a bearer token from the identity provider.
 
-It answers the same question the dev header answers — *who is this request?* —
-but with proof: an access token the person obtained by signing in (Keycloak
-today; any OpenID Connect provider tomorrow).
+It answers *who is this request?* with proof: an access token the person
+obtained by signing in (Keycloak today; any OpenID Connect provider tomorrow).
+It is the only answer there is — a request without one is anonymous.
 
 **This module only CARRIES the token; it does not validate it.** Validation
 happens in one place, m-dpp-identity, which every app already asks on every

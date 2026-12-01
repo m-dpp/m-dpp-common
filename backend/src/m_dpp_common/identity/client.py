@@ -127,23 +127,18 @@ class IdentityClient:
 
     # ------------------------------------------------------------------- the API
 
-    async def resolve_principal(
-        self, sub: str | None, acting_org: str | None = None, *, token: str | None = None
-    ) -> dict:
+    async def resolve_principal(self, token: str | None, acting_org: str | None = None) -> dict:
         """The hot path. Returns the principal as identity documents it.
 
         ``token`` is the caller's access token, forwarded for identity to
-        validate; ``sub`` is the development identity, which identity honours
-        only where `AUTH_DEV_IDENTITY` is on. Both may be given — which one
-        counts is identity's decision, not this client's.
+        validate; None is an anonymous caller. ``acting_org`` selects among the
+        person's own memberships.
 
-        An unresolvable subject is a normal answer (``anonymous: True`` with a
-        ``reason``), not an exception. A token identity refuses raises
-        :class:`InvalidCredential`.
+        A person identity does not know, or has not let in yet, is a normal
+        answer (``anonymous: True`` with a ``reason``), not an exception. A token
+        identity refuses raises :class:`InvalidCredential`.
         """
-        return await self._get(
-            "/principal", {"sub": sub, "acting_org": acting_org}, user_token=token
-        )
+        return await self._get("/principal", {"acting_org": acting_org}, user_token=token)
 
     async def get_organisation(self, organisation_id: str) -> dict | None:
         """One organisation, or None if identity does not know it.

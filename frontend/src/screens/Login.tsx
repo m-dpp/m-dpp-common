@@ -13,17 +13,12 @@ export interface LoginProps {
   /** The provider's registration page. An account is not access: an
    *  administrator accepts the request afterwards. */
   onRegister?: () => void;
-  /** Enter with a development identity. Passed only where the installation allows it. */
-  onDevEnter?: () => void;
   /** Why the last attempt did not work. */
   error?: ReactNode;
 }
 
-/**
- * The way in. What it offers is decided by the installation, not by the app:
- * the host passes the handlers that exist, and this renders exactly those.
- */
-export function Login({ productName, tagline, mark, onSignIn, onRegister, onDevEnter, error }: LoginProps) {
+/** The way in: sign in, or ask for access. */
+export function Login({ productName, tagline, mark, onSignIn, onRegister, error }: LoginProps) {
   return (
     <div className={s.page}>
       <Card className={s.card}>
@@ -54,25 +49,11 @@ export function Login({ productName, tagline, mark, onSignIn, onRegister, onDevE
             )}
           </div>
         ) : (
-          !onDevEnter && !error && (
+          !error && (
             <Notice tone="warn">
               Signing in is not configured on this installation, so there is no way in. Ask whoever runs it.
             </Notice>
           )
-        )}
-
-        {onDevEnter && (
-          <Notice tone="dev">
-            <div className={s.dev}>
-              <span>
-                <strong>Development.</strong> This installation lets you enter without signing in and act as any
-                seeded subject. A server does not offer this.
-              </span>
-              <Button size="sm" block onClick={onDevEnter}>
-                Continue with a development identity
-              </Button>
-            </div>
-          </Notice>
         )}
       </Card>
     </div>

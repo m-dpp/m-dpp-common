@@ -8,3 +8,7 @@
           font-size: 13px; line-height: 1; padding: 0 2px; }
 .unlink:hover { color: var(--mdpp-error); }
 .unlink:disabled, .unlink:disabled:hover { color: var(--mdpp-muted); opacity: 0.4; cursor: not-allowed; }
+.orgChoices { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow: auto; }
+.orgChoice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; border-radius: var(--mdpp-radius); }
+.orgChoice:hover { background: var(--mdpp-surface-2); }
+.orgName { display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
