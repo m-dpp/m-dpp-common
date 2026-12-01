@@ -256,6 +256,24 @@ entity-agnostic.
   narrowed), then the retired rows go — and, in identity, the assignments and the role record. It
   does NOT hand the successor role to organisations. Every service calls it before `seed_rbac`.
   `GOVERNING_ROLES` in `src/api/types.ts` is `platform_admin` alone.
+- 2026-12-01: **the apps validate nothing.** `auth.bearer_token` only carries the access token;
+  `make_get_principal` forwards token + dev header + acting organisation to m-dpp-identity, which
+  validates and decides. SUPERSEDES every note that "the production switch is passing a JWT
+  dependency as `identity=`". `InvalidCredential` → 401 (never cached, never anonymous). The
+  principal cache key is `(sub, token, acting_org)` — without the token in it every signed-in
+  person (sub=None) would be served the first one's principal.
+- 2026-12-01: front-end sign-in is hand-written OIDC code flow + PKCE (`src/auth/oidc.ts`), NOT a
+  provider SDK: it is the standard and nothing else, and this library is consumed as source by
+  three apps, so a dependency here is a dependency in each build. Tokens live in `sessionStorage`
+  (`authStore`), renewed before expiry; `requestJson` sends them and retries ONCE after a 401.
+  The provider's address comes from identity's `/about` — no front-end carries one.
+- 2026-12-01: `AuthGate` is the one place that sequences way-in → waiting for approval → almost there →
+  "Who are you working for?" → the application, so the apps cannot drift on what a person without
+  access sees. `ChooseOrganisation` exists because the acting organisation decides authority and
+  ownership and used to be discoverable only in the sidebar footer. Sign-out clears the acting
+  organisation (shared computers) and ends the PROVIDER's session; a remembered organisation the
+  person is not a member of is dropped, not obeyed. The identity picker renders only where
+  `auth.devIdentity`.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

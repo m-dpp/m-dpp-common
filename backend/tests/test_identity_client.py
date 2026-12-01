@@ -202,3 +202,79 @@ async def test_waiting_succeeds_once_identity_answers():
         _client(lambda r: httpx.Response(200, json={"status": "ok"})), attempts=1, delay=0
     )
     assert ok is True
+
+
+# ── the access token ─────────────────────────────────────────────────────
+#
+# The app validates nothing itself: it forwards what it was given and identity
+# answers. So what is pinned here is the forwarding, and the three outcomes.
+
+async def test_the_users_token_is_forwarded_beside_the_service_token():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["authorization"] = request.headers.get("Authorization")
+        seen["service"] = request.headers.get(SERVICE_TOKEN_HEADER)
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json=ALICE)
+
+    await _client(handler).resolve_principal(None, "org-1", token="abc.def.ghi")
+    assert seen["authorization"] == "Bearer abc.def.ghi"   # who the USER is
+    assert seen["service"] == "s3cret"                      # which PROCESS is asking
+    assert "sub=" not in seen["url"]                        # no development identity was named
+
+
+async def test_no_token_sends_no_authorization_header():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["authorization"] = request.headers.get("Authorization")
+        return httpx.Response(200, json=ALICE)
+
+    await _client(handler).resolve_principal("alice")
+    assert seen["authorization"] is None
+
+
+async def test_a_token_identity_refuses_is_a_401_not_a_503_and_not_anonymous():
+    """Three different facts, three different answers. Expired is not an outage,
+    and it is certainly not "you are public"."""
+    from m_dpp_common.identity import InvalidCredential
+
+    refuse = lambda r: httpx.Response(401, json={"detail": "the session has expired"})  # noqa: E731
+    with pytest.raises(InvalidCredential) as e:
+        await _client(refuse).resolve_principal(None, token="old")
+    assert "expired" in str(e.value)
+
+    get_principal = make_get_principal(client=_client(refuse))
+    with pytest.raises(HTTPException) as http:
+        await get_principal(sub=None, acting_org=None, access_token="old")
+    assert http.value.status_code == 401
+    assert http.value.headers["WWW-Authenticate"] == "Bearer"
+    assert "sign in again" in http.value.detail
+
+
+async def test_two_people_never_share_a_cache_entry():
+    """The token is part of the key. Keyed on `(sub, acting_org)` alone, every
+    signed-in person has sub=None and would be handed the first one's principal."""
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        token = request.headers["Authorization"].removeprefix("Bearer ")
+        calls.append(token)
+        return httpx.Response(200, json={**ALICE, "sub": f"subject-of-{token}"})
+
+    get_principal = make_get_principal(client=_client(handler), cache=PrincipalCache(ttl=60))
+    ada = await get_principal(sub=None, acting_org=None, access_token="ada-token")
+    bob = await get_principal(sub=None, acting_org=None, access_token="bob-token")
+    again = await get_principal(sub=None, acting_org=None, access_token="ada-token")
+    assert ada["sub"] == "subject-of-ada-token" and bob["sub"] == "subject-of-bob-token"
+    assert again is ada
+    assert calls == ["ada-token", "bob-token"]              # the third was served from the cache
+
+
+async def test_a_refused_token_is_never_cached():
+    answers = [httpx.Response(401, json={"detail": "expired"}), httpx.Response(200, json=ALICE)]
+    get_principal = make_get_principal(client=_client(lambda r: answers.pop(0)), cache=PrincipalCache(ttl=60))
+    with pytest.raises(HTTPException):
+        await get_principal(sub=None, acting_org=None, access_token="t")
+    assert (await get_principal(sub=None, acting_org=None, access_token="t"))["sub"] == "alice"

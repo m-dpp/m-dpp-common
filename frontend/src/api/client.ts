@@ -1,3 +1,4 @@
+import { authStore } from "../auth/store";
 import { identityStore } from "./identity";
 import type {
   AttrPermission,
@@ -56,24 +57,46 @@ export function queryString(query?: Record<string, string | number | boolean | u
   return parts.length ? `?${parts.join("&")}` : "";
 }
 
-/** Low-level JSON request with the shared error shape and the acting-as identity header.
- *  App-specific clients (e.g. dpp-app's products) build on this. */
-export async function requestJson<T>(
-  method: string,
-  url: string,
-  opts: {
-    body?: unknown;
-    getIdentity?: () => string | null;
-    identityHeader?: string;
-    /** Which membership the request acts under — see `identityStore`. */
-    getActingOrganisation?: () => string | null;
-    actingOrganisationHeader?: string;
-    fetchImpl?: typeof fetch;
-  } = {},
-): Promise<T> {
+export interface RequestOptions {
+  body?: unknown;
+  getIdentity?: () => string | null;
+  identityHeader?: string;
+  /** Which membership the request acts under — see `identityStore`. */
+  getActingOrganisation?: () => string | null;
+  actingOrganisationHeader?: string;
+  /** The access token to send. Default: the signed-in session (`authStore`). */
+  getAccessToken?: () => string | null;
+  fetchImpl?: typeof fetch;
+}
+
+/** Low-level JSON request with the shared error shape and the caller's credentials:
+ *  the access token, the development identity, and the acting organisation.
+ *  App-specific clients (e.g. dpp-app's products) build on this.
+ *
+ *  A 401 on a request that carried a token means the token ran out between two
+ *  renewals (a laptop woke up, a tab was in the background). The session is
+ *  renewed once and the request repeated, so the person is not thrown to the
+ *  sign-in page for something a refresh fixes. If renewing fails the session is
+ *  over, the store says so, and the application shows the sign-in page. */
+export async function requestJson<T>(method: string, url: string, opts: RequestOptions = {}): Promise<T> {
+  const usesSession = opts.getAccessToken === undefined;
+  const sent = (opts.getAccessToken ?? authStore.getAccessToken)();
+  try {
+    return await send<T>(method, url, opts, sent);
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 401 || !usesSession || authStore.getTokens() === null) throw e;
+    if (!(await authStore.renew())) throw e;
+    return await send<T>(method, url, opts, authStore.getAccessToken());
+  }
+}
+
+async function send<T>(method: string, url: string, opts: RequestOptions, accessToken: string | null): Promise<T> {
   const f = opts.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  // WHO: proved by the access token. Every service forwards it to m-dpp-identity,
+  // which is the only place it is validated.
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   // Both default to the shared store. An app-specific client that passed only
   // the identity used to leave a multi-membership user unresolved, and the
   // backend — refusing to guess which organisation was meant — fell back to the

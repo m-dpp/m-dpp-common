@@ -1,4 +1,5 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useAccessToken } from "../auth/store";
 import { useIdentity } from "../identity/context";
 import { useMdppConnection } from "../mdpp/context";
 import { useApi } from "./context";
@@ -52,6 +53,8 @@ export function PrincipalProvider({ children }: { children: ReactNode }) {
   const mdppClient = mdpp?.enabled ? mdpp.client : null;
   const [actingAs] = useActingAs();
   const [actingOrg] = useActingOrganisation();
+  // signing in, signing out and a renewed session all change who is asking
+  const accessToken = useAccessToken();
   const [principal, setPrincipal] = useState<Principal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function PrincipalProvider({ children }: { children: ReactNode }) {
     void refresh();
     // BOTH inputs re-resolve the principal: changing identity changes who you
     // are, and changing organisation changes the authority you hold.
-  }, [refresh, actingAs, actingOrg]);
+  }, [refresh, actingAs, actingOrg, accessToken]);
 
   const value = useMemo<PrincipalState>(
     () => ({

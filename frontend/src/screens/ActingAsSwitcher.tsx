@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useIdentity } from "../identity/context";
 import { useActingAs, useActingOrganisation } from "../api/identity";
 import { usePrincipal } from "../api/principal";
+import { useAuthOptional } from "../auth/context";
 import type { Role, Subject } from "../api/types";
 import { Chip } from "../design/Chip";
 import { Select } from "../design/Field";
@@ -17,7 +18,9 @@ export interface ActingAsSwitcherProps {
  * Two controls that look like one, because they answer two different questions.
  *
  * - **Acting as** — which known subject the UI is. A DEVELOPMENT affordance,
- *   visibly marked as temporary: real authentication replaces it.
+ *   visibly marked as such, and shown ONLY where the installation allows a
+ *   development identity (`auth.devIdentity`). On a server who you are is the
+ *   account you signed in with, and this half is not rendered at all.
  * - **On behalf of** — which of that subject's memberships is in force. This is
  *   NOT temporary. A user with several memberships must choose, and the choice
  *   decides both their authority and who owns anything they create. It only
@@ -31,7 +34,13 @@ export function ActingAsSwitcher({ roles }: ActingAsSwitcherProps) {
   const [actingAs, setActingAs] = useActingAs();
   const [actingOrg, setActingOrg] = useActingOrganisation();
   const { principal, loading, error } = usePrincipal();
-  const subjects = useAsync(() => api.listSubjects(), [api]);
+  const auth = useAuthOptional();
+  // a host without an AuthProvider is a development host by definition
+  const devIdentity = auth ? auth.devIdentity : true;
+  const signedIn = auth?.signedIn ?? false;
+  // the subject list is only for the development picker — and on a server it is
+  // not something an ordinary person may read
+  const subjects = useAsync(() => (devIdentity ? api.listSubjects() : Promise.resolve([])), [api, devIdentity]);
 
   // memberships/roles may have changed elsewhere; refresh the list whenever the principal does
   useEffect(() => {
@@ -42,27 +51,33 @@ export function ActingAsSwitcher({ roles }: ActingAsSwitcherProps) {
   const label = (n: string) => roles?.find((r) => r.name === n)?.label ?? n;
   // anonymous *because* a choice is outstanding — not because there is no access
   const mustChoose = Boolean(principal?.anonymous) && (principal?.organisations?.length ?? 0) > 1;
-  const who = principal?.subject?.display_name || principal?.subject?.sub || principal?.sub || "Anonymous";
+  const who =
+    principal?.subject?.display_name || principal?.account?.name || principal?.subject?.sub || principal?.account?.email || principal?.sub || "Anonymous";
 
   return (
-    <div className={s.box} data-testid="acting-as">
-      <div className={s.label}>
-        <span>Acting as</span>
-        <span className={s.temp}>dev only · temporary</span>
-      </div>
-      <Select
-        size_="sm"
-        value={actingAs ?? ""}
-        onChange={(e) => setActingAs(e.target.value || null)}
-        aria-label="Act as subject"
-      >
-        <option value="">— anonymous —</option>
-        {(subjects.data ?? []).map((sub) => (
-          <option key={sub.id} value={sub.sub}>
-            {(sub.display_name || sub.sub) + describeMemberships(sub)}
-          </option>
-        ))}
-      </Select>
+    <div className={[s.box, devIdentity ? "" : s.plain].join(" ")} data-testid="acting-as">
+      {devIdentity && (
+        <>
+          <div className={s.label}>
+            <span>Acting as</span>
+            <span className={s.temp}>development only</span>
+          </div>
+          <Select
+            size_="sm"
+            value={actingAs ?? ""}
+            onChange={(e) => setActingAs(e.target.value || null)}
+            aria-label="Act as subject"
+          >
+            {/* signed in for real: the empty choice is yourself, not nobody */}
+            <option value="">{signedIn ? "— myself (signed in) —" : "— anonymous —"}</option>
+            {(subjects.data ?? []).map((sub) => (
+              <option key={sub.id} value={sub.sub}>
+                {(sub.display_name || sub.sub) + describeMemberships(sub)}
+              </option>
+            ))}
+          </Select>
+        </>
+      )}
       {/* Only shown when there is a choice: one membership needs no picker. */}
       {(principal?.organisations?.length ?? 0) > 1 && (
         <>

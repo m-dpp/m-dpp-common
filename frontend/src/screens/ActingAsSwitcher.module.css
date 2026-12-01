@@ -9,3 +9,8 @@
 .orgAdmin { color: var(--mdpp-accent); font-weight: 600; }
 .mustChoose { color: var(--mdpp-error); font-weight: 700; text-transform: none; letter-spacing: 0; }
 .notice { font-size: var(--mdpp-fs-xs); color: #8a5a12; line-height: 1.4; }
+/* Not a development affordance: who you are is the account you signed in with,
+   and only "on behalf of" is yours to choose. */
+.plain { border: 1px solid var(--mdpp-border); background: var(--mdpp-surface-2); }
+.plain .label { color: var(--mdpp-muted); }
+.plain .reason, .plain .notice { color: var(--mdpp-text-2); }

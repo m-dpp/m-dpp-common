@@ -7,6 +7,7 @@ export * from "./components/attrsPatch";
 export * from "./components/RoleChips";
 export * from "./api";
 export * from "./identity";
+export * from "./auth";
 export * from "./mdpp";
 export * from "./hierarchy";
 export * from "./hooks/useAsync";

@@ -1,7 +1,8 @@
 """The auth seam, resolved through m-dpp-identity.
 
-    identity source (X-Dev-Sub, dev only)  ─┐
-    acting organisation (X-Acting-Org)     ─┴─→  IdentityClient  →  principal
+    access token (Authorization: Bearer)   ─┐
+    dev identity (X-Dev-Sub, dev only)     ─┼─→  IdentityClient  →  principal
+    acting organisation (X-Acting-Org)     ─┘
 
 An app's `get_principal` is built here and is otherwise unchanged from the
 caller's point of view: the same dict, the same keys, the same
@@ -9,12 +10,15 @@ caller's point of view: the same dict, the same keys, the same
 The apps no longer hold `subjects`, `memberships`, `organisations` or `roles`
 tables to resolve it against.
 
-Only the *identity source* is temporary. Swapping to real authentication means
-passing a JWT-validating dependency as `identity=`; nothing else moves.
+**The app validates nothing itself.** It forwards the access token and the
+development header as it received them; m-dpp-identity validates the token
+against the identity provider and decides whether the development header is
+honoured at all. So the provider's address and signing keys are configured in
+ONE service, and an app needs no change when the provider does.
 
 **A cache, and why it is short.** This runs on every request that needs to know
 who is asking, so without a cache a page of thirty API calls is thirty HTTP
-round trips to identity. The cache is keyed on ``(sub, acting_org)`` and holds
+round trips to identity. The cache is keyed on ``(sub, token, acting_org)`` and holds
 for a few seconds — long enough to collapse a burst, short enough that a
 membership change takes effect while the administrator is still looking at the
 screen. Negative answers are cached on the same terms: an unknown subject is a
@@ -24,6 +28,11 @@ question asked just as often as a known one.
 dependency raises **503**. It deliberately does not fall back to the anonymous
 role, which would turn an outage into a silent demotion and tell the user their
 *role* was the problem.
+
+**A refused token is a 401, never anonymous.** Someone who presented a token
+claimed to be somebody; if it is expired or not ours, quietly treating them as
+`public` would show a signed-in person an empty application with no hint that
+signing in again is the fix.
 """
 
 from __future__ import annotations
@@ -34,8 +43,9 @@ import time
 from fastapi import Depends, HTTPException
 
 from m_dpp_common.auth.acting_organisation import acting_organisation as dev_acting_organisation
+from m_dpp_common.auth.bearer import bearer_token
 from m_dpp_common.auth.dev_identity import identity as dev_identity
-from m_dpp_common.identity.client import IdentityClient, IdentityUnavailable
+from m_dpp_common.identity.client import IdentityClient, IdentityUnavailable, InvalidCredential
 
 PRINCIPAL_CACHE_TTL_ENV = "IDENTITY_PRINCIPAL_CACHE_TTL"
 DEFAULT_CACHE_TTL = 5.0
@@ -51,9 +61,9 @@ class PrincipalCache:
     def __init__(self, ttl: float | None = None, max_entries: int = _MAX_ENTRIES) -> None:
         self.ttl = ttl if ttl is not None else float(os.getenv(PRINCIPAL_CACHE_TTL_ENV, DEFAULT_CACHE_TTL))
         self.max_entries = max_entries
-        self._entries: dict[tuple[str | None, str | None], tuple[float, dict]] = {}
+        self._entries: dict[tuple, tuple[float, dict]] = {}
 
-    def get(self, key: tuple[str | None, str | None]) -> dict | None:
+    def get(self, key: tuple) -> dict | None:
         if self.ttl <= 0:
             return None
         hit = self._entries.get(key)
@@ -65,7 +75,7 @@ class PrincipalCache:
             return None
         return principal
 
-    def put(self, key: tuple[str | None, str | None], principal: dict) -> None:
+    def put(self, key: tuple, principal: dict) -> None:
         if self.ttl <= 0:
             return
         if len(self._entries) >= self.max_entries:
@@ -84,27 +94,38 @@ def make_get_principal(
     client: IdentityClient,
     identity=dev_identity,
     acting=dev_acting_organisation,
+    token=bearer_token,
     cache: PrincipalCache | None = None,
 ):
     """Build the service's ``get_principal`` FastAPI dependency.
 
-    ``identity`` answers *who* (default: the dev header); replacing it with a
-    JWT-validating dependency is the whole production switch. ``acting`` answers
-    *on whose behalf* — a selector among the subject's own memberships, never a
-    credential.
+    ``token`` carries the access token and ``identity`` the development header;
+    both answer *who*, and both are forwarded for m-dpp-identity to judge.
+    ``acting`` answers *on whose behalf* — a selector among the subject's own
+    memberships, never a credential.
     """
     principal_cache = cache if cache is not None else PrincipalCache()
 
     async def get_principal(
         sub: str | None = Depends(identity),
         acting_org: str | None = Depends(acting),
+        access_token: str | None = Depends(token),
     ) -> dict:
-        key = (sub, acting_org)
+        # The token is part of the key: two people must never share an entry,
+        # and a renewed token is simply a new question.
+        key = (sub, access_token, acting_org)
         cached = principal_cache.get(key)
         if cached is not None:
             return cached
         try:
-            principal = await client.resolve_principal(sub, acting_org)
+            principal = await client.resolve_principal(sub, acting_org, token=access_token)
+        except InvalidCredential as exc:
+            # Not cached: the next request may carry a renewed token.
+            raise HTTPException(
+                status_code=401,
+                detail=f"sign in again: {exc}",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
         except IdentityUnavailable as exc:
             raise HTTPException(
                 status_code=503,

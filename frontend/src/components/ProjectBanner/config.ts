@@ -131,7 +131,7 @@ export const MDPP_PROJECT: ProjectConfig = {
     { name: "schema.org", detail: "Organization, Product", url: "https://schema.org/" },
     { name: "JSON-LD 1.1", detail: "Serialisation at the API boundary", url: "https://www.w3.org/TR/json-ld11/" },
     { name: "EU 1007/2011 textile fibre names", detail: "The legal fibre names a declaration is checked against", url: "https://eur-lex.europa.eu/eli/reg/2011/1007/oj" },
-    { name: "OpenID Connect", detail: "Identity (planned; a development identity source is used today)", url: "https://openid.net/connect/" },
+    { name: "OpenID Connect", detail: "Sign-in, through Keycloak; a development identity is available on a laptop", url: "https://openid.net/connect/" },
   ],
   links: [
     { label: "OpenAPI (interactive)", href: "/docs", description: "Try the API in the browser" },

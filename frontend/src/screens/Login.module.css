@@ -12,3 +12,14 @@
 .actions { display: flex; flex-direction: column; gap: 8px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--mdpp-faint); font-size: var(--mdpp-fs-xs); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--mdpp-border); }
+.hint { margin: 0; color: var(--mdpp-muted); font-size: var(--mdpp-fs-xs); line-height: 1.45; text-align: center; }
+.dev { display: flex; flex-direction: column; gap: 8px; }
+.lead { margin: 0; color: var(--mdpp-text-2); font-size: var(--mdpp-fs); line-height: 1.5; text-align: center; }
+.who { text-align: center; font-size: var(--mdpp-fs-sm); color: var(--mdpp-muted); }
+.who strong { color: var(--mdpp-text); font-weight: 600; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--mdpp-border); border-radius: var(--mdpp-radius); background: var(--mdpp-surface); color: var(--mdpp-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.choice:hover { border-color: var(--mdpp-accent); background: var(--mdpp-accent-soft); }
+.choice:focus-visible { outline: 2px solid var(--mdpp-accent); outline-offset: 2px; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }

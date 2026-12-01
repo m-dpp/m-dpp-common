@@ -74,9 +74,14 @@ export interface SubjectMembership {
 
 export interface Subject {
   id: string;
+  /** The subject's handle inside mDPP — readable, an email address by convention. */
   sub: string;
   email: string | null;
   display_name: string | null;
+  /** Whether the person has signed in at least once (an account is bound). A
+   *  subject may exist before that: created by an administrator, and claimed at
+   *  the first sign-in with that confirmed email address. */
+  has_account?: boolean;
   /** Every organisation this subject may act for. */
   memberships: SubjectMembership[];
   /** Every role held in SOME organisation, for display only. Authority is
@@ -119,6 +124,11 @@ export interface Principal {
   role: string;
   /** resource type → action → allowed (union over the principal's roles). */
   permissions: Record<string, Record<ResourceAction, boolean>>;
+  /** A valid access token proved an account. Independent of `anonymous`: both
+   *  true is a person who has signed in and has no access yet. */
+  authenticated?: boolean;
+  /** The proven account, when `authenticated`. */
+  account?: { email: string | null; email_verified: boolean; name: string | null } | null;
 }
 
 export type AttrOrigin = "discovered" | "manual";
@@ -216,6 +226,13 @@ export interface IdentityAbout {
   service_token_configured: boolean;
   platform_organisation: { id: string; name: string } | null;
   roles: { name: string; label: string | null; description: string; active: boolean }[];
+  /** How people sign in on this installation. */
+  auth?: {
+    /** Where a browser is sent to sign in; null when sign-in is not configured. */
+    oidc: { issuer: string } | null;
+    /** Whether the development identity picker may be shown. */
+    dev_identity: boolean;
+  };
 }
 
 /**
