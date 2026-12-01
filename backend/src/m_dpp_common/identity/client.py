@@ -45,6 +45,16 @@ class IdentityUnavailable(RuntimeError):
     """Identity could not answer. NOT the same as "this caller is anonymous"."""
 
 
+class InvalidCredential(RuntimeError):
+    """Identity answered, and refused the access token the caller presented.
+
+    Expired, forged, or issued by somebody else. A third outcome, distinct from
+    both others: not an outage (503) and not "anonymous" (a normal principal) —
+    the caller claimed to be someone and could not prove it, which is a 401 and
+    the browser's cue to sign in again.
+    """
+
+
 class IdentityClient:
     """Calls m-dpp-identity on behalf of an app backend.
 
@@ -74,22 +84,34 @@ class IdentityClient:
 
     # ------------------------------------------------------------------ plumbing
 
-    def _headers(self) -> dict[str, str]:
+    def _headers(self, user_token: str | None = None) -> dict[str, str]:
         headers = {"Accept": "application/json"}
         if self.service_token:
             headers[SERVICE_TOKEN_HEADER] = self.service_token
+        if user_token:
+            # The USER's access token, forwarded as received. Identity validates
+            # it; this client never looks inside.
+            headers["Authorization"] = f"Bearer {user_token}"
         return headers
 
-    async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+    async def _get(
+        self, path: str, params: dict[str, Any] | None = None, *, user_token: str | None = None
+    ) -> Any:
         clean = {k: v for k, v in (params or {}).items() if v is not None}
         try:
-            response = await self._client.get(path, params=clean, headers=self._headers())
+            response = await self._client.get(path, params=clean, headers=self._headers(user_token))
         except httpx.HTTPError as exc:
             raise IdentityUnavailable(f"identity service unreachable at {self.base_url}: {exc}") from exc
         if response.status_code >= 500:
             raise IdentityUnavailable(
                 f"identity service returned {response.status_code} for {path}"
             )
+        if response.status_code == 401:
+            try:
+                detail = response.json().get("detail") or "the access token was refused"
+            except ValueError:
+                detail = "the access token was refused"
+            raise InvalidCredential(str(detail))
         if response.status_code == 403 and not self.service_token:
             # The single most likely misconfiguration, and the least obvious from
             # its symptom: without the token every principal resolves anonymous
@@ -106,14 +128,22 @@ class IdentityClient:
     # ------------------------------------------------------------------- the API
 
     async def resolve_principal(
-        self, sub: str | None, acting_org: str | None = None
+        self, sub: str | None, acting_org: str | None = None, *, token: str | None = None
     ) -> dict:
         """The hot path. Returns the principal as identity documents it.
 
+        ``token`` is the caller's access token, forwarded for identity to
+        validate; ``sub`` is the development identity, which identity honours
+        only where `AUTH_DEV_IDENTITY` is on. Both may be given — which one
+        counts is identity's decision, not this client's.
+
         An unresolvable subject is a normal answer (``anonymous: True`` with a
-        ``reason``), not an exception.
+        ``reason``), not an exception. A token identity refuses raises
+        :class:`InvalidCredential`.
         """
-        return await self._get("/principal", {"sub": sub, "acting_org": acting_org})
+        return await self._get(
+            "/principal", {"sub": sub, "acting_org": acting_org}, user_token=token
+        )
 
     async def get_organisation(self, organisation_id: str) -> dict | None:
         """One organisation, or None if identity does not know it.

@@ -16,6 +16,7 @@ from m_dpp_common.identity.client import (
     SERVICE_TOKEN_HEADER,
     IdentityClient,
     IdentityUnavailable,
+    InvalidCredential,
 )
 from m_dpp_common.identity.me import effective_permissions, make_me_router
 from m_dpp_common.identity.principal import (
@@ -31,6 +32,7 @@ __all__ = [
     "make_me_router",
     "effective_permissions",
     "IdentityUnavailable",
+    "InvalidCredential",
     "SERVICE_TOKEN_HEADER",
     "IDENTITY_API_BASE_ENV",
     "IDENTITY_SERVICE_TOKEN_ENV",
