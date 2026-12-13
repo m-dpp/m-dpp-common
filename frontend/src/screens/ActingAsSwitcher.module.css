@@ -1,4 +1,6 @@
-.box { border: 1px solid var(--mdpp-border); background: var(--mdpp-surface-2); border-radius: var(--mdpp-radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+/* a light card on the dark side panel: the panel lightens the quiet-text tokens
+   for text that sits on it, so this card puts them back for its own */
+.box { --mdpp-muted: #8a9196; --mdpp-faint: #b4bbc0; --mdpp-text-2: #3f4448; color: var(--mdpp-text); border: 1px solid var(--mdpp-border); background: var(--mdpp-surface-2); border-radius: var(--mdpp-radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .label { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mdpp-muted); font-weight: 600; }
 .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .name { font-weight: 600; font-size: var(--mdpp-fs-sm); color: var(--mdpp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

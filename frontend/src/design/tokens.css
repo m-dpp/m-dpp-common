@@ -12,10 +12,20 @@
   --mdpp-border: #e8eaed;
   --mdpp-border-2: #eef0f2;
 
-  --mdpp-accent: #2f3b52;
-  --mdpp-accent-hover: #24304a;
-  --mdpp-accent-soft: #eef1f6;
+  /* green: primary buttons, links, the active tab (white on it is 5.4:1) */
+  --mdpp-accent: #1f7a3a;
+  --mdpp-accent-hover: #17622e;
+  --mdpp-accent-soft: #e6f4ea;
   --mdpp-accent-text: #ffffff;
+
+  /* the side panel: a very dark green ground, white text, and a bright green
+     pill for the page you are on (white on the pill is 5:1) */
+  --mdpp-nav-bg: linear-gradient(180deg, #0c2616 0%, #07180e 100%);
+  --mdpp-nav-text: #f1f6f2;
+  --mdpp-nav-quiet: #a7bbae;
+  --mdpp-nav-hover: rgba(255, 255, 255, 0.08);
+  --mdpp-nav-active: #188038;
+  --mdpp-nav-line: rgba(255, 255, 255, 0.12);
 
   --mdpp-ok: #3f9c6d;
   --mdpp-ok-bg: #e9f5ee;

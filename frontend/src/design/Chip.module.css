@@ -1,7 +1,7 @@
 .chip {
   display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px;
   border-radius: 999px; font-size: var(--mdpp-fs-xs); font-weight: 500; line-height: 1; white-space: nowrap;
-  background: var(--mdpp-accent-soft); color: var(--mdpp-text-2);
+  background: var(--mdpp-border-2); color: var(--mdpp-text-2);
 }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.8; }
 .ok { background: var(--mdpp-ok-bg); color: var(--mdpp-ok); }
