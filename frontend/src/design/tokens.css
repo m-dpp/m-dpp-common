@@ -16,6 +16,11 @@
   --mdpp-accent-hover: #24304a;
   --mdpp-accent-soft: #eef1f6;
   --mdpp-accent-text: #ffffff;
+  /* the side menu: olive. Dark enough for small text on white (contrast 5.8:1),
+     darker still for the page you are on. */
+  --mdpp-nav: #5e6b22;
+  --mdpp-nav-strong: #454f14;
+  --mdpp-nav-soft: #eef1de;
 
   --mdpp-ok: #3f9c6d;
   --mdpp-ok-bg: #e9f5ee;
