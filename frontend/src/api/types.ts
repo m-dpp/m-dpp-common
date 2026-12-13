@@ -214,6 +214,33 @@ export interface OrganisationKey {
   created_at: string;
 }
 
+/** A key a SYSTEM uses to act for an organisation through the API. The token
+ *  itself is never listed — only its first characters, to recognise it by. */
+export interface ApiKey {
+  id: string;
+  organisation_id: string;
+  name: string;
+  prefix: string;
+  read_only: boolean;
+  state: "active" | "revoked" | "expired";
+  expires_at: string | null;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_by: string | null;
+  created_at: string | null;
+}
+
+/** The answer to creating one: the only response that ever carries the token. */
+export interface ApiKeyCreated extends ApiKey {
+  token: string;
+}
+
+export interface ApiKeyCreate {
+  name: string;
+  read_only?: boolean;
+  expires_in_days?: number;
+}
+
 export interface OrganisationKeyCreate {
   kid: string;
   public_key: string;

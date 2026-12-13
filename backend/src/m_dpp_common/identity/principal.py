@@ -38,7 +38,7 @@ from __future__ import annotations
 import os
 import time
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 
 from m_dpp_common.auth.acting_organisation import acting_organisation as dev_acting_organisation
 from m_dpp_common.auth.bearer import bearer_token
@@ -86,6 +86,26 @@ class PrincipalCache:
         self._entries.clear()
 
 
+#: Methods that change nothing. Anything else is a write.
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def refuse_write_with_read_only_key(principal: dict, method: str | None) -> None:
+    """A read-only API key fetches and never changes anything.
+
+    Checked here, in the one dependency every route already goes through, rather
+    than route by route: a rule that each new endpoint has to remember is a rule
+    the next endpoint forgets. It is deliberately about the HTTP method, so a
+    read that happens to be a POST is refused too — use its GET form.
+    """
+    key = principal.get("api_key")
+    if key and key.get("read_only") and method is not None and method.upper() not in _SAFE_METHODS:
+        raise HTTPException(
+            status_code=403,
+            detail=f"the API key '{key.get('name')}' is read-only and cannot change anything",
+        )
+
+
 def make_get_principal(
     *,
     client: IdentityClient,
@@ -104,13 +124,16 @@ def make_get_principal(
     async def get_principal(
         access_token: str | None = Depends(token),
         acting_org: str | None = Depends(acting),
+        request: Request = None,  # type: ignore[assignment]  # absent when called directly (tests)
     ) -> dict:
+        method = request.method if request is not None else None
         # The token is the key: two people must never share an entry, and a
         # renewed token is simply a new question. (No token is the anonymous
         # caller, which is one entry for everybody — as it should be.)
         key = (access_token, acting_org)
         cached = principal_cache.get(key)
         if cached is not None:
+            refuse_write_with_read_only_key(cached, method)
             return cached
         try:
             principal = await client.resolve_principal(access_token, acting_org)
@@ -130,6 +153,7 @@ def make_get_principal(
                 ),
             ) from exc
         principal_cache.put(key, principal)
+        refuse_write_with_read_only_key(principal, method)
         return principal
 
     # Exposed so an app can drop a stale answer after it changes something that

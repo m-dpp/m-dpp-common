@@ -19,6 +19,7 @@ import { errorMessage, useAsync } from "../hooks/useAsync";
 import { common } from "../i18n/bundles/common";
 import { organisations as organisationsText } from "../i18n/bundles/organisations";
 import { useT } from "../i18n/translate";
+import { OrganisationApiKeys } from "./OrganisationApiKeys";
 import { OrganisationKeys } from "./OrganisationKeys";
 import s from "./Organisations.module.css";
 
@@ -351,6 +352,10 @@ function OrganisationDetail({ org, roles, assignments, linkedUsers, canUpdate, c
         </div>
 
         <OrganisationKeys organisationId={org.id} canEdit={canUpdate && active} />
+
+        {/* secrets, so only for whoever administers this organisation — and the
+            platform organisation has none: governing is done by people */}
+        {canUpdate && active && !org.is_platform && <OrganisationApiKeys organisationId={org.id} />}
 
         <div className={s.section}>
           <div className={s.sectionTitle}>{t("attributes")}</div>

@@ -280,3 +280,23 @@ async def test_a_refused_token_is_never_cached():
     with pytest.raises(HTTPException):
         await get_principal(acting_org=None, access_token="t")
     assert (await get_principal(acting_org=None, access_token="t"))["sub"] == "alice"
+
+
+def test_a_read_only_key_reads_and_never_writes():
+    from fastapi import HTTPException
+
+    from m_dpp_common.identity.principal import refuse_write_with_read_only_key
+
+    read_only = {"api_key": {"name": "export", "read_only": True}}
+    for method in ("GET", "HEAD", "OPTIONS", None):
+        refuse_write_with_read_only_key(read_only, method)
+    for method in ("POST", "PATCH", "PUT", "DELETE"):
+        try:
+            refuse_write_with_read_only_key(read_only, method)
+        except HTTPException as exc:
+            assert exc.status_code == 403
+        else:
+            raise AssertionError(f"{method} was let through")
+    # a full key, and a person, are not affected
+    refuse_write_with_read_only_key({"api_key": {"name": "erp", "read_only": False}}, "POST")
+    refuse_write_with_read_only_key({"subject": {"sub": "alice"}}, "DELETE")

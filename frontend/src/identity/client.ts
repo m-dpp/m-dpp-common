@@ -29,6 +29,9 @@ import type {
   Membership,
   Organisation,
   OrganisationCreate,
+  ApiKey,
+  ApiKeyCreate,
+  ApiKeyCreated,
   OrganisationKey,
   OrganisationKeyCreate,
   OrganisationRole,
@@ -59,6 +62,11 @@ export interface IdentityApiClient extends RbacApi {
   listKeys(organisationId: string): Promise<OrganisationKey[]>;
   addKey(organisationId: string, body: OrganisationKeyCreate): Promise<OrganisationKey>;
   revokeKey(organisationId: string, kid: string): Promise<OrganisationKey>;
+
+  // API keys — a system acting for the organisation. Administrators only.
+  listApiKeys(organisationId: string): Promise<ApiKey[]>;
+  createApiKey(organisationId: string, body: ApiKeyCreate): Promise<ApiKeyCreated>;
+  revokeApiKey(organisationId: string, keyId: string): Promise<ApiKey>;
 
   // roles (dynamic data) — defined here and nowhere else
   listRoles(): Promise<Role[]>;
@@ -142,6 +150,10 @@ export function createIdentityClient(opts: IdentityClientOptions = {}): Identity
     listKeys: (id) => req("GET", `/organisations/${id}/keys`),
     addKey: (id, b) => req("POST", `/organisations/${id}/keys`, b),
     revokeKey: (id, kid) => req("DELETE", `/organisations/${id}/keys/${encodeURIComponent(kid)}`),
+
+    listApiKeys: (id) => req("GET", `/organisations/${id}/api-keys`),
+    createApiKey: (id, b) => req("POST", `/organisations/${id}/api-keys`, b),
+    revokeApiKey: (id, keyId) => req("DELETE", `/organisations/${id}/api-keys/${keyId}`),
 
     listRoles: () => req("GET", `${rbac}/roles`),
     createRole: (b) => req("POST", `${rbac}/roles`, b),
