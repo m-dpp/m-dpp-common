@@ -298,6 +298,13 @@ entity-agnostic.
 - 2026-12-01: `IdentityClient.list_organisation_keys`; `OrganisationKeys` (the "Signing keys"
   section of an organisation: list, register, revoke — public keys only) and `SignatureChip`
   (signed / not signed / signature invalid) wherever a test result is shown.
+- 2026-12-14: 0.16.0 — `passport/` (`PassportButton`, `openPassport`, `passportBase`): the one way
+  either app opens passport-app. It opens the window synchronously (popup blockers), renews the
+  token if needed, then POSTs a hidden form (`access_token`, `acting_org`, `lang`) to
+  `/preview/{gs1_path}` — a form body, never a URL. passport-app redirects to the public address
+  when the product is public, so the button needs no knowledge of draft/published and works in
+  mdpp-app, which has no product table. Host: `VITE_PASSPORT_BASE`, else `dpp.`/`mdpp.` →
+  `passport.`, else `:3004`. Shown in the path cell of Declarations and Tests.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

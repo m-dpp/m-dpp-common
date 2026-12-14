@@ -1,3 +1,4 @@
+import { PassportButton } from "../../passport";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { usePrincipal } from "../../api/principal";
 import { Comparison } from "../../components/Comparison/Comparison";
@@ -252,7 +253,14 @@ export function Tests({ pathScope = null, resourceType = "tests", bare = false, 
           {items.map((t) => (
             <Fragment key={t.id}>
               <tr className={t.withdrawn_at ? s.withdrawnRow : undefined}>
-                {!pathScope && <td><span className={s.path}>{t.gs1_path}</span></td>}
+                {!pathScope && (
+                  <td>
+                    <div className={s.pathCell}>
+                      <span className={s.path}>{t.gs1_path}</span>
+                      <PassportButton gs1Path={t.gs1_path} variant="ghost" style={{ alignSelf: "flex-start" }} />
+                    </div>
+                  </td>
+                )}
                 {!pathScope && <td>{t.level ? <Tag>{tx(`level_${t.level}`)}</Tag> : <span className={s.sub}>—</span>}</td>}
                 {!pathScope && <td>{t.requested_by_name ?? <span className={s.sub}>—</span>}</td>}
                 <td>

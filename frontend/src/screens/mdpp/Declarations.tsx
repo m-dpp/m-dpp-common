@@ -1,3 +1,4 @@
+import { PassportButton } from "../../passport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePrincipal } from "../../api/principal";
 import { Button } from "../../design/Button";
@@ -107,6 +108,7 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
               render: (d: DeclarationListItem) => (
                 <div className={s.pathCell}>
                   <span className={s.path}>{d.gs1_path}</span>
+                  <PassportButton gs1Path={d.gs1_path} variant="ghost" style={{ alignSelf: "flex-start" }} />
                 </div>
               ),
             } as Column<DeclarationListItem>,
