@@ -338,6 +338,20 @@ entity-agnostic.
   image (how images were stored before, and all existing data) and is written back as it came
   (`AttrNode.stored === "plain"`) until someone edits it into something else or chooses the type
   again; nothing is migrated and no untouched value is rewritten. `imageToJson` holds the rule.
+- 2026-12-15 (0.18.0): **a text per language is a type of the AttrsEditor** (`texts`, "text per
+  language"). The owner: whoever fills in a product should be able to give a text "in dutch,
+  english and german" on the spot, stored as `{"en": …, "nl": …, "de": …}`. One input per
+  language, any language can be added by its code; only languages with a text are stored (none
+  left: an empty text). In VIEW mode the reader's language is shown (else the first there is),
+  with the languages it has as small tags; "copy JSON" carries them all.
+  - Recognised by shape, as every type is: `isLanguageTexts` — every key looks like a language
+    code, every value is a text, and AT LEAST ONE key is a NAMED language (en, nl, or the host's
+    `languages` prop — a template's). The named one is what keeps `{"id": …, "no": …}` an
+    object. dpp-app's `is_localised` and passport-app's `layout.localised` follow the same rule.
+  - `inferType` and `inference.cases.json` are UNCHANGED (they name the JSON shape, shared
+    byte-for-byte with passport-app); `fromJsonValue` reads a text per language before it.
+  - New props: `languages` (named + offered when a text is made per language; without it the
+    reader's own language is offered) and, view mode, `labels` (top-level key → display name).
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

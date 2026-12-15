@@ -4,6 +4,7 @@ import { bundle } from "../translate";
 export const attrs = bundle({
   en: {
     type_text: "text",
+    type_texts: "text per language",
     type_number: "number",
     type_quantity: "number + unit",
     type_boolean: "boolean",
@@ -43,6 +44,11 @@ export const attrs = bundle({
     valuePlaceholder: "value",
     namePlaceholder: "name",
     typeLabel: "type",
+    addLanguage: "add language",
+    addLanguagePlaceholder: "language code, e.g. de",
+    addLanguageTitle: "A language code: de, fr, pt-BR… Stored as {\"en\": …, \"de\": …}; a reader sees the text in their language.",
+    textsNeedNamed: "Also give the text in one of: {languages} — otherwise this is stored as an ordinary object, not as a text per language.",
+    textsLanguages: "Given in: {languages}. Shown in your language where there is one.",
     linkTitle: "Stored as a plain URL string; shown as a link that opens in a new tab. The attribute's name is the link's label.",
     imageTitle:
       "Shown as a picture wherever the value is shown. Stored as {\"contentUrl\": …}: the structure says it is an image link, whatever the address looks like.",
@@ -84,6 +90,7 @@ export const attrs = bundle({
   },
   nl: {
     type_text: "tekst",
+    type_texts: "tekst per taal",
     type_number: "getal",
     type_quantity: "getal + eenheid",
     type_boolean: "ja/nee",
@@ -123,6 +130,11 @@ export const attrs = bundle({
     valuePlaceholder: "waarde",
     namePlaceholder: "naam",
     typeLabel: "type",
+    addLanguage: "taal toevoegen",
+    addLanguagePlaceholder: "taalcode, bijv. de",
+    addLanguageTitle: "Een taalcode: de, fr, pt-BR… Opgeslagen als {\"en\": …, \"de\": …}; een lezer ziet de tekst in de eigen taal.",
+    textsNeedNamed: "Geef de tekst ook in een van: {languages} — anders wordt dit als een gewoon object bewaard, niet als tekst per taal.",
+    textsLanguages: "Gegeven in: {languages}. Getoond in uw taal waar die er is.",
     linkTitle: "Opgeslagen als gewone URL-tekst; getoond als link die in een nieuw tabblad opent. De naam van het kenmerk is het label van de link.",
     imageTitle:
       "Getoond als afbeelding, overal waar de waarde wordt getoond. Opgeslagen als {\"contentUrl\": …}: de structuur zegt dat het een afbeeldingslink is, hoe het adres er ook uitziet.",

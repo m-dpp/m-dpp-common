@@ -6,10 +6,14 @@ import {
   coerceValue,
   duplicateKeys,
   fromJson,
+  fromJsonValue,
   inferType,
   isImageObject,
+  isLanguageTexts,
   isQuantity,
+  languageCode,
   mergeImported,
+  nodeToJson,
   newComplex,
   parseImportedJson,
   newLeaf,
@@ -303,5 +307,68 @@ describe("import", () => {
     expect(() => parseImportedJson("[1, 2]")).toThrow(/must be an object/);
     expect(() => parseImportedJson('"x"')).toThrow(/must be an object/);
     expect(() => parseImportedJson("{a: 1}")).toThrow(/Not valid JSON/);
+  });
+});
+
+describe("a text per language", () => {
+  it("is an object of language codes and texts with a NAMED language among them", () => {
+    expect(isLanguageTexts({ en: "Wash cold", nl: "Koud wassen", de: "Kalt waschen" })).toBe(true);
+    expect(isLanguageTexts({ nl: "Koud wassen" })).toBe(true);
+    // short keys alone do not make languages: nothing here is named
+    expect(isLanguageTexts({ id: "A-1", no: "B-2" })).toBe(false);
+    expect(isLanguageTexts({ de: "Kalt" })).toBe(false);
+    expect(isLanguageTexts({ de: "Kalt" }, ["de"])).toBe(true);
+    expect(isLanguageTexts({ "pt-BR": "Lavar", en: "Wash" })).toBe(true);
+    expect(isLanguageTexts({ en: "x", note: "y" })).toBe(false);
+    expect(isLanguageTexts({ en: 1 })).toBe(false);
+    expect(isLanguageTexts({})).toBe(false);
+    expect(isLanguageTexts(["en"])).toBe(false);
+    // the JSON shape is still an object: `inferType` (shared with passport-app) is untouched
+    expect(inferType({ en: "x" })).toBe("object");
+  });
+
+  it("round-trips, at any depth, and stores only languages that have a text", () => {
+    const value = { care: { en: "Wash cold", de: "Kalt waschen" }, parts: [{ en: "Sleeve", nl: "Mouw" }], sku: { id: "A-1" } };
+    const nodes = fromJson(value);
+    expect(nodes[0].type).toBe("texts");
+    expect(nodes[1].children[0].type).toBe("texts");
+    expect(nodes[2].type).toBe("object");
+    expect(toJson(nodes)).toEqual(value);
+    const edited = { ...nodes[0], raw: undefined, texts: [{ lang: "en", text: "Wash cold" }, { lang: "de", text: "" }, { lang: "x", text: "no code" }, { lang: "FR", text: "Laver" }] };
+    expect(nodeToJson(edited)).toEqual({ en: "Wash cold", fr: "Laver" });
+    // nothing left: an empty text, so the attribute itself stays
+    expect(nodeToJson({ ...edited, texts: [{ lang: "en", text: "" }] })).toBe("");
+    // a context that names German reads `{"de": …}` as a text per language
+    expect(fromJson({ care: { de: "Kalt" } }, ["de"])[0].type).toBe("texts");
+    expect(fromJson({ care: { de: "Kalt" } })[0].type).toBe("object");
+  });
+
+  it("is made from one text and goes back to one", () => {
+    const one = fromJsonValue("care", "Wash cold");
+    const many = changeType(one, "texts", ["en", "nl", "de"]);
+    expect(many.texts).toEqual([{ lang: "en", text: "Wash cold" }, { lang: "nl", text: "" }, { lang: "de", text: "" }]);
+    expect(nodeToJson(many)).toEqual({ en: "Wash cold" });
+    const filled = { ...many, texts: [{ lang: "en", text: "Wash cold" }, { lang: "nl", text: "Koud wassen" }] };
+    expect(nodeToJson(changeType(filled, "text", ["nl"]))).toBe("Koud wassen");
+    expect(nodeToJson(changeType(filled, "text", ["fr"]))).toBe("Wash cold");
+    expect(nodeToJson(changeType(filled, "object"))).toEqual({ en: "Wash cold", nl: "Koud wassen" });
+    expect(languageCode("pt-br")).toBe("pt-BR");
+    expect(languageCode("german")).toBeNull();
+  });
+});
+
+describe("a text per language that nobody touched", () => {
+  it("goes back exactly as it came", () => {
+    // a loose spelling, an empty text: what is stored is not ours to tidy on somebody else's save
+    const value = { care: { en: "Wash cold", "pt-br": "Lavar", de: "" } };
+    const nodes = fromJson(value);
+    expect(nodes[0].type).toBe("texts");
+    expect(JSON.stringify(toJson(nodes))).toBe(JSON.stringify(value));
+    // once it is edited, only what has a text is written
+    const edited = { ...nodes[0], raw: undefined };
+    expect(nodeToJson(edited)).toEqual({ en: "Wash cold", "pt-br": "Lavar" });
+    // read as an object again: the same entries, no language that was not stored
+    const many = changeType(fromJsonValue("care", "x"), "texts", ["en", "nl"]);
+    expect(nodeToJson(changeType(many, "object"))).toEqual({ en: "x" });
   });
 });

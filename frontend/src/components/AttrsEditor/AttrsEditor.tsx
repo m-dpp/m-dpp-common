@@ -13,6 +13,7 @@ import {
   ComplexType,
   JsonObject,
   JsonValue,
+  LanguageText,
   LEAF_TYPES,
   LeafType,
   NODE_TYPES,
@@ -27,6 +28,8 @@ import {
   isComplex,
   isHttpUrl,
   isRenderableImageSrc,
+  languageCode,
+  NAMED_LANGUAGES,
   mergeImported,
   newComplex,
   newLeaf,
@@ -75,6 +78,17 @@ export interface AttrsEditorProps {
    *  be removed. For a host that lays the bag out itself (one editor per attribute or per
    *  section, the rest passed through `hiddenKeys`) and so decides where a key belongs. */
   fixedKeys?: boolean;
+  /** The languages of the context (a template's, the default first). They are offered when
+   *  a text is made a text per language, and NAME languages for reading one: `{"de": …}` is
+   *  a text per language where German is named, an ordinary object elsewhere. English and
+   *  Dutch are always named. */
+  languages?: string[];
+  /** Languages that NAME a text per language without being offered for a new one (those a
+   *  template once had). Defaults to `languages`. */
+  namedLanguages?: string[];
+  /** View mode: what a top-level attribute is CALLED (key → name), shown in place of its key
+   *  — a template's label in the reader's language. The key stays in the tooltip. */
+  labels?: Record<string, string>;
 }
 
 /** The bundle key of a type's name — translated where it is rendered. */
@@ -179,6 +193,24 @@ function LinkAnchor({ url }: { url: string }) {
 // ==================================================================== view
 
 function ViewValue({ node }: { node: AttrNode }) {
+  const t = useT(attrs);
+  if (node.type === "texts") {
+    // one text: the reader's language, else the first there is — and which languages it has,
+    // the one shown marked (the JSON, and "copy JSON", carry them all)
+    const filled = (node.texts ?? []).filter((x) => x.text.trim());
+    if (filled.length === 0) return <span className={s.nil}>—</span>;
+    const shown = filled.find((x) => x.lang === t.lang) ?? filled[0];
+    return (
+      <span>
+        <span lang={shown.lang}>{shown.text}</span>
+        <span className={s.langs} title={t("textsLanguages", { languages: filled.map((x) => x.lang.toUpperCase()).join(", ") })}>
+          {filled.map((x) => (
+            <span key={x.lang} className={x === shown ? s.langOn : s.lang}>{x.lang.toUpperCase()}</span>
+          ))}
+        </span>
+      </span>
+    );
+  }
   if (node.type === "quantity") {
     if (node.value === null || node.value === undefined) return <span className={s.nil}>—</span>;
     return (
@@ -196,13 +228,13 @@ function ViewValue({ node }: { node: AttrNode }) {
   return <span>{String(node.value)}</span>;
 }
 
-function ViewRow({ node, inList, provenance, collapsedByDefault }: { node: AttrNode; inList: boolean; provenance?: AttrProvenance; collapsedByDefault?: boolean }) {
+function ViewRow({ node, inList, provenance, collapsedByDefault, label }: { node: AttrNode; inList: boolean; provenance?: AttrProvenance; collapsedByDefault?: boolean; label?: string }) {
   const t = useT(attrs);
   const inherited = provenance?.inherited === true;
   // objects and lists fold; the summary ("object · 3") stays, so a folded node
   // still says what it holds. Remounted by the host's collapse/expand-all.
   const [open, setOpen] = useState(!collapsedByDefault);
-  const keyEl = inList ? <span className={s.index}>[{node.key}]</span> : <span className={s.key}>{node.key}</span>;
+  const keyEl = inList ? <span className={s.index}>[{node.key}]</span> : label && label !== node.key ? <span title={node.key}>{label}</span> : <span className={s.key}>{node.key}</span>;
   const marker = inherited ? (
     <span className={s.source} title={t("inheritedFrom", { source: provenance!.source })}>
       {provenance!.label ?? provenance!.source}
@@ -250,7 +282,10 @@ interface EditCtx {
   onType: (id: string, to: NodeType) => void;
   onValue: (id: string, v: AttrNode["value"]) => void;
   onUnit: (id: string, unit: string) => void;
+  onTexts: (id: string, texts: LanguageText[]) => void;
   onRemove: (id: string) => void;
+  /** the languages that name a text per language here (see `isLanguageTexts`) */
+  named: readonly string[];
   onToggle: (id: string) => void;
   onAdd: (parentId: string | null, kind: NodeType) => void;
 }
@@ -279,9 +314,67 @@ function Adders({ parentId, ctx, root, onImport, getJson }: { parentId: string |
   );
 }
 
-function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabled?: boolean; onValue: (v: AttrNode["value"]) => void; onUnit: (u: string) => void }) {
+/** A text per language: one input per language, and a way to add another. */
+function TextsInput({ texts, disabled, onTexts, named }: { texts: LanguageText[]; disabled?: boolean; onTexts: (texts: LanguageText[]) => void; named: readonly string[] }) {
+  const t = useT(attrs);
+  const tc = useT(common);
+  const [adding, setAdding] = useState("");
+  const code = languageCode(adding);
+  const taken = code !== null && texts.some((x) => (languageCode(x.lang) ?? x.lang) === code);
+  // what is stored must be readable as a text per language again: one of its languages has to be a named one
+  const filled = texts.filter((x) => x.text !== "");
+  const unnamed = filled.length > 0 && !filled.some((x) => named.includes(x.lang) || NAMED_LANGUAGES.includes(x.lang));
+  const add = () => {
+    if (!code || taken) return;
+    onTexts([...texts, { lang: code, text: "" }]);
+    setAdding("");
+  };
+  return (
+    <div className={s.textsEdit} data-texts>
+      {texts.map((x, i) => (
+        <div key={x.lang} className={s.textsRow}>
+          <span className={s.langTag}>{x.lang.toUpperCase()}</span>
+          <Input
+            size_="sm"
+            lang={x.lang}
+            disabled={disabled}
+            value={x.text}
+            onChange={(e) => onTexts(texts.map((y, j) => (j === i ? { ...y, text: e.target.value } : y)))}
+            placeholder={t("valuePlaceholder")}
+            aria-label={x.lang.toUpperCase()}
+          />
+          <button type="button" className={s.remove} disabled={disabled || texts.length <= 1} onClick={() => onTexts(texts.filter((_, j) => j !== i))} aria-label={`${tc("remove")} ${x.lang.toUpperCase()}`} title={`${tc("remove")} ${x.lang.toUpperCase()}`}>
+            ×
+          </button>
+        </div>
+      ))}
+      {!disabled && (
+        <div className={s.textsRow}>
+          <span className={s.langTag}>＋</span>
+          <Input
+            size_="sm"
+            mono
+            className={adding.trim() && (!code || taken) ? s.dup : undefined}
+            value={adding}
+            onChange={(e) => setAdding(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
+            placeholder={t("addLanguagePlaceholder")}
+            title={t("addLanguageTitle")}
+            aria-label={t("addLanguage")}
+          />
+          <button type="button" className={s.adderBtn} disabled={!code || taken} onClick={add}>{t("addLanguage")}</button>
+        </div>
+      )}
+      {unnamed && <div className={[s.textsNote, "mdpp-xs"].join(" ")}>{t("textsNeedNamed", { languages: [...new Set([...named, ...NAMED_LANGUAGES])].map((l) => l.toUpperCase()).join(", ") })}</div>}
+    </div>
+  );
+}
+
+function LeafInput({ node, disabled, onValue, onUnit, onTexts, named }: { node: AttrNode; disabled?: boolean; onValue: (v: AttrNode["value"]) => void; onUnit: (u: string) => void; onTexts: (texts: LanguageText[]) => void; named: readonly string[] }) {
   const t = useT(attrs);
   switch (node.type) {
+    case "texts":
+      return <TextsInput texts={node.texts ?? []} disabled={disabled} onTexts={onTexts} named={named} />;
     case "number":
       return (
         <Input
@@ -396,7 +489,7 @@ function EditRow({
           <span>{t.n(node.type === "list" ? "items" : "fields", node.children.length)}</span>
         </span>
       ) : (
-        <LeafInput node={node} disabled={readOnly} onValue={(v) => ctx.onValue(node.id, v)} onUnit={(u) => ctx.onUnit(node.id, u)} />
+        <LeafInput node={node} disabled={readOnly} onValue={(v) => ctx.onValue(node.id, v)} onUnit={(u) => ctx.onUnit(node.id, u)} onTexts={(x) => ctx.onTexts(node.id, x)} named={ctx.named} />
       )}
       <button type="button" className={s.remove} disabled={readOnly} onClick={() => ctx.onRemove(node.id)} aria-label={tc("remove")} title={complex ? t("removeWithChildren") : tc("remove")}>
         ×
@@ -540,8 +633,16 @@ export function AttrsEditor({
   allowImport = true,
   allowCopy = true,
   fixedKeys = false,
+  languages,
+  namedLanguages,
+  labels,
 }: AttrsEditorProps) {
   const t = useT(attrs);
+  // the languages a new text per language is asked in: the context's, else the reader's own
+  const namedKey = (namedLanguages ?? languages ?? []).join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const named = useMemo(() => namedLanguages ?? languages ?? [], [namedKey]);
+  const offered = languages?.length ? languages : [t.lang];
   const empty = emptyText ?? t("empty");
   const hidden = useMemo(() => new Set(hiddenKeys ?? []), [hiddenKeys]);
   const readOnly = useMemo(() => new Set(readOnlyKeys ?? []), [readOnlyKeys]);
@@ -557,7 +658,7 @@ export function AttrsEditor({
 
   // ---- edit state: derived from `value`, re-derived only when the host sends
   // something we did not just emit (so echoing onChange back does not reset rows).
-  const [nodes, setNodes] = useState<AttrNode[]>(() => fromJson(visibleValue));
+  const [nodes, setNodes] = useState<AttrNode[]>(() => fromJson(visibleValue, named));
   const lastEmitted = useRef<string | null>(null);
   // What the rows were last derived from. A host that shows one bag through several editors
   // (each hiding the others' keys) sends every editor a new `value` on every keystroke in
@@ -565,13 +666,15 @@ export function AttrsEditor({
   // with them which objects are folded — instead of rebuilding them.
   const lastSeen = useRef<string | null>(null);
   useEffect(() => {
-    const incoming = stableStringify(visibleValue);
+    // (the named languages are part of what the rows are derived from)
+    const incoming = `${stableStringify(visibleValue)}|${namedKey}`;
     if (incoming === lastEmitted.current) return;
     if (lastSeen.current !== null && incoming === lastSeen.current) return;
     lastSeen.current = incoming;
     lastEmitted.current = null;
-    setNodes(fromJson(visibleValue).map((n) => (collapsedByDefault && isComplex(n.type) ? { ...n, collapsed: true } : n)));
-  }, [visibleValue, collapsedByDefault]);
+    setNodes(fromJson(visibleValue, named).map((n) => (collapsedByDefault && isComplex(n.type) ? { ...n, collapsed: true } : n)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleValue, collapsedByDefault, namedKey]);
 
   const emit = useCallback(
     (next: AttrNode[]) => {
@@ -586,11 +689,11 @@ export function AttrsEditor({
       // quantity with an empty unit collapses to a bare number), and a "change" to a read-only
       // key would have the server refuse the whole save over an attribute nobody touched.
       for (const k of readOnly) if (k in out && k in visibleValue) out[k] = visibleValue[k] as JsonValue;
-      lastEmitted.current = stableStringify(Object.fromEntries(Object.entries(out).filter(([k]) => !hidden.has(k))));
+      lastEmitted.current = `${stableStringify(Object.fromEntries(Object.entries(out).filter(([k]) => !hidden.has(k))))}|${namedKey}`;
       lastSeen.current = lastEmitted.current;
       onChange(out);
     },
-    [onChange, hiddenValue, hidden, readOnly, visibleValue],
+    [onChange, hiddenValue, hidden, readOnly, visibleValue, namedKey],
   );
 
   const [pendingType, setPendingType] = useState<{ id: string; to: NodeType; count: number } | null>(null);
@@ -607,10 +710,19 @@ export function AttrsEditor({
           setPendingType({ id, to, count: countDescendants(target) });
           return;
         }
-        emit(updateNode(nodes, id, (n) => changeType(n, to)));
+        // a text per language that becomes one value keeps one text at most: ask first
+        const filled = target?.type === "texts" ? (target.texts ?? []).filter((x) => x.text.trim()).length : 0;
+        if (target?.type === "texts" && to !== "object" && filled > 1) {
+          setPendingType({ id, to, count: filled });
+          return;
+        }
+        // to a text per language: asked in the context's languages; back to one text: the reader's is kept
+        emit(updateNode(nodes, id, (n) => changeType(n, to, to === "texts" ? offered : [t.lang])));
       },
       onValue: (id, v) => emit(updateNode(nodes, id, (n) => ({ ...n, value: v }))),
       onUnit: (id, unit) => emit(updateNode(nodes, id, (n) => ({ ...n, unit }))),
+      onTexts: (id, texts) => emit(updateNode(nodes, id, (n) => ({ ...n, texts, raw: undefined }))),
+      named,
       onRemove: (id) => emit(removeNode(nodes, id)),
       onToggle: (id) => setNodes(updateNode(nodes, id, (n) => ({ ...n, collapsed: !n.collapsed }))),
       onAdd: (parentId, kind) => {
@@ -618,7 +730,8 @@ export function AttrsEditor({
         emit(addChild(nodes, parentId, child));
       },
     }),
-    [nodes, emit],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nodes, emit, offered.join(","), namedKey, t.lang],
   );
 
   // Importing never touches a read-only key: those rows are dropped from the pasted object
@@ -630,14 +743,14 @@ export function AttrsEditor({
     const allowed = Object.fromEntries(Object.entries(obj).filter(([k]) => !readOnly.has(k) && !hidden.has(k)));
     if (importMode === "replace") {
       const kept = nodes.filter((n) => readOnly.has(n.key.trim()));
-      emit([...kept, ...mergeImported([], allowed, "replace")]);
+      emit([...kept, ...mergeImported([], allowed, "replace", named)]);
       return;
     }
-    emit(mergeImported(nodes, allowed, "merge"));
+    emit(mergeImported(nodes, allowed, "merge", named));
   };
 
   if (mode === "view") {
-    const viewNodes = fromJson(visibleValue);
+    const viewNodes = fromJson(visibleValue, named);
     const foldable = viewNodes.some((n) => hasComplex(n));
     return (
       <div className={[s.root, compact ? s.compact : ""].join(" ")}>
@@ -647,7 +760,7 @@ export function AttrsEditor({
           <>
             {/* collapse/expand-all works by remounting the rows with a new default:
                 each row keeps its own fold state, so there is nothing to walk */}
-            {viewNodes.map((n) => <ViewRow key={`${n.id}:${fold.epoch}`} node={n} inList={false} provenance={provenance?.[n.key]} collapsedByDefault={fold.collapsed} />)}
+            {viewNodes.map((n) => <ViewRow key={`${n.id}:${fold.epoch}`} node={n} inList={false} provenance={provenance?.[n.key]} collapsedByDefault={fold.collapsed} label={labels && Object.prototype.hasOwnProperty.call(labels, n.key) ? labels[n.key] : undefined} />)}
             {(allowCopy || foldable) && (
               <div className={s.viewTools}>
                 {foldable && (
@@ -690,7 +803,7 @@ export function AttrsEditor({
             <Button
               variant="primary"
               onClick={() => {
-                if (pendingType) emit(updateNode(nodes, pendingType.id, (n) => changeType(n, pendingType.to)));
+                if (pendingType) emit(updateNode(nodes, pendingType.id, (n) => changeType(n, pendingType.to, pendingType.to === "texts" ? offered : [t.lang])));
                 setPendingType(null);
               }}
             >

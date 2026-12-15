@@ -1,8 +1,16 @@
 /**
  * The AttrsEditor tree model: a plain JSON object ⇄ a tree of typed nodes.
  *
- * - leaf:    text | number | quantity | boolean | date | link | image
- *            (date     = ISO calendar date "YYYY-MM-DD";
+ * - leaf:    text | texts | number | quantity | boolean | date | link | image
+ *            (texts    = a text per language, stored as `{"en": "…", "nl": "…", "de": "…"}` —
+ *                        an object whose keys are ALL language codes and whose values are ALL
+ *                        texts, with at least one NAMED language among the keys (English and
+ *                        Dutch always; a host adds those of its context, e.g. a template's).
+ *                        The named one is what tells it from an ordinary object that happens
+ *                        to have short keys: `{"id": "A-1", "no": "B-2"}` stays an object.
+ *                        See `isLanguageTexts`; `inferType` itself is unchanged — it names the
+ *                        JSON shape, and this is read on top of it;
+ *             date     = ISO calendar date "YYYY-MM-DD";
  *             link     = an http(s) URL that is not an image — stored as a plain string;
  *             image    = the address of a picture, stored as `{"contentUrl": "https://…"}` —
  *                        that one key and nothing else (`contentUrl` is schema.org's name for
@@ -30,7 +38,7 @@
 import { attrs } from "../../i18n/bundles/attrs";
 import { translate } from "../../i18n/translate";
 
-export type LeafType = "text" | "number" | "quantity" | "boolean" | "date" | "link" | "image";
+export type LeafType = "text" | "texts" | "number" | "quantity" | "boolean" | "date" | "link" | "image";
 export type ComplexType = "object" | "list";
 export type NodeType = LeafType | ComplexType;
 export type LeafValue = string | number | boolean | null;
@@ -61,12 +69,73 @@ export interface AttrNode {
   /** `image` leaves only: the form the value was LOADED in, which it is written back in when
    *  nobody changed its type. Unset for a leaf made in the editor: that is always the structure. */
   stored?: "structure" | "plain";
+  /** `texts` leaves only: the text in each language, in the order shown. A row whose
+   *  language is not (yet) a code, or whose text is empty, is not stored. */
+  texts?: LanguageText[];
+  /** `texts` leaves only: the object as it was LOADED, written back exactly so while nobody
+   *  changed the leaf — opening a product and saving something else never rewrites it (the
+   *  spelling of a language code, a language whose text is empty). Cleared by any edit. */
+  raw?: JsonObject;
   /** Complex nodes only. */
   children: AttrNode[];
   collapsed?: boolean;
 }
 
-export const LEAF_TYPES: LeafType[] = ["text", "number", "quantity", "boolean", "date", "link", "image"];
+export const LEAF_TYPES: LeafType[] = ["text", "texts", "number", "quantity", "boolean", "date", "link", "image"];
+
+/** One language's text of a `texts` leaf. */
+export interface LanguageText {
+  lang: string;
+  text: string;
+}
+
+/** The languages every reader of the data knows to be languages, whatever the context. */
+export const NAMED_LANGUAGES = ["en", "nl"];
+
+const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/;
+
+/** "DE" → "de", "pt-br" → "pt-BR"; null when it is no language code. */
+export function languageCode(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const [first, ...rest] = v.trim().split("-");
+  const code = [first.toLowerCase(), ...rest.map((p) => (p.length === 2 ? p.toUpperCase() : p.length === 4 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p))].join("-");
+  return LANGUAGE_RE.test(code) ? code : null;
+}
+
+/**
+ * A text per language: `{"en": "…", "nl": "…"}`. An object (not empty) whose keys all look
+ * like language codes, whose values are all texts, and of whose keys AT LEAST ONE is a named
+ * language — English, Dutch, or one the caller names (a template's languages). Without a
+ * named one it is an ordinary object: "id" and "no" are language codes and plain words alike.
+ *
+ * dpp-app's check (`services/template_texts.is_localised`) and passport-app's display
+ * (`layout.localised`) follow the same rule — change the three together.
+ */
+export function isLanguageTexts(v: unknown, named: readonly string[] = NAMED_LANGUAGES): v is Record<string, string> {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
+  const entries = Object.entries(v as Record<string, unknown>);
+  if (entries.length === 0) return false;
+  const known = (k: string) => named.includes(k) || NAMED_LANGUAGES.includes(k);
+  return entries.every(([k, x]) => typeof x === "string" && (known(k) || LANGUAGE_RE.test(k))) && entries.some(([k]) => known(k));
+}
+
+/** What a `texts` leaf stores: its languages that have a text; with none, an empty text
+ *  (the attribute stays, as an emptied text does). */
+export function textsToJson(texts: LanguageText[] | undefined): JsonValue {
+  const out: JsonObject = {};
+  for (const { lang, text } of texts ?? []) {
+    // a code that is one already stays as it is spelled; one typed loosely ("DE") is tidied
+    const code = LANGUAGE_RE.test(lang) ? lang : languageCode(lang);
+    if (code && text !== "" && !(code in out)) out[code] = text;
+  }
+  return Object.keys(out).length ? out : "";
+}
+
+/** The one text of a `texts` leaf for a reader of `lang`: theirs, else the first there is. */
+export function textFor(texts: LanguageText[] | undefined, lang: string): string {
+  const filled = (texts ?? []).filter((x) => x.text.trim());
+  return (filled.find((x) => x.lang === lang) ?? filled[0])?.text ?? "";
+}
 export const COMPLEX_TYPES: ComplexType[] = ["object", "list"];
 export const NODE_TYPES: NodeType[] = [...LEAF_TYPES, ...COMPLEX_TYPES];
 
@@ -176,6 +245,7 @@ export function inferType(v: unknown): NodeType {
 export function newLeaf(type: LeafType = "text", key = "", value?: LeafValue, unit?: string): AttrNode {
   const node: AttrNode = { id: newId(), key, type, value: value ?? defaultValue(type), children: [] };
   if (type === "quantity") node.unit = unit ?? "";
+  if (type === "texts") node.texts = [];
   return node;
 }
 
@@ -201,10 +271,14 @@ export function defaultValue(type: LeafType): LeafValue {
 
 // ---------------------------------------------------------------- JSON → tree
 
-export function fromJsonValue(key: string, v: unknown): AttrNode {
+export function fromJsonValue(key: string, v: unknown, named?: readonly string[]): AttrNode {
+  // a text per language is an object by its JSON shape; it is read before the shape is
+  if (isLanguageTexts(v, named)) {
+    return { id: newId(), key, type: "texts", value: null, texts: Object.entries(v).map(([lang, text]) => ({ lang, text })), raw: { ...v }, children: [] };
+  }
   const type = inferType(v);
   if (type === "list") {
-    return { id: newId(), key, type, value: null, children: (v as unknown[]).map((c, i) => fromJsonValue(String(i), c)) };
+    return { id: newId(), key, type, value: null, children: (v as unknown[]).map((c, i) => fromJsonValue(String(i), c, named)) };
   }
   if (type === "object") {
     return {
@@ -212,7 +286,7 @@ export function fromJsonValue(key: string, v: unknown): AttrNode {
       key,
       type,
       value: null,
-      children: Object.entries(v as Record<string, unknown>).map(([k, c]) => fromJsonValue(k, c)),
+      children: Object.entries(v as Record<string, unknown>).map(([k, c]) => fromJsonValue(k, c, named)),
     };
   }
   if (type === "quantity") {
@@ -227,9 +301,10 @@ export function fromJsonValue(key: string, v: unknown): AttrNode {
   return { id: newId(), key, type, value: type === "text" && value !== null && typeof value !== "string" ? String(value) : value, children: [] };
 }
 
-export function fromJson(obj: Record<string, unknown> | null | undefined): AttrNode[] {
+/** `named`: the languages the context names (see `isLanguageTexts`). */
+export function fromJson(obj: Record<string, unknown> | null | undefined, named?: readonly string[]): AttrNode[] {
   if (!obj || typeof obj !== "object") return [];
-  return Object.entries(obj).map(([k, v]) => fromJsonValue(k, v));
+  return Object.entries(obj).map(([k, v]) => fromJsonValue(k, v, named));
 }
 
 // ---------------------------------------------------------------- tree → JSON
@@ -246,6 +321,7 @@ export function nodeToJson(node: AttrNode): JsonValue {
   }
   if (node.type === "boolean") return node.value === true;
   if (node.type === "image") return imageToJson(node.value, node.stored);
+  if (node.type === "texts") return node.raw ?? textsToJson(node.texts);
   return node.value === null || node.value === undefined ? null : String(node.value);
 }
 
@@ -272,8 +348,8 @@ export function toJson(nodes: AttrNode[]): JsonObject {
  * this is the editor-side twin of the API's merge PATCH. `replace` instead discards the
  * current tree and starts from the pasted object.
  */
-export function mergeImported(nodes: AttrNode[], obj: Record<string, unknown>, mode: "merge" | "replace" = "merge"): AttrNode[] {
-  const incoming = fromJson(obj);
+export function mergeImported(nodes: AttrNode[], obj: Record<string, unknown>, mode: "merge" | "replace" = "merge", named?: readonly string[]): AttrNode[] {
+  const incoming = fromJson(obj, named);
   if (mode === "replace") return incoming;
   const out = nodes.slice();
   for (const n of incoming) {
@@ -327,9 +403,30 @@ export function coerceValue(value: LeafValue, to: LeafType): LeafValue {
 }
 
 /** A copy of `node` with a new type. Leaf→complex starts empty; complex→leaf drops the
- *  subtree (ask the user first — see `hasChildren`). */
-export function changeType(node: AttrNode, to: NodeType): AttrNode {
+ *  subtree (ask the user first — see `hasChildren`).
+ *
+ *  `languages`: for a change to or from a text per language — the languages to ask it in
+ *  (the first takes the text there was), and the reader's language first when one text is
+ *  kept of several. */
+export function changeType(node: AttrNode, to: NodeType, languages: readonly string[] = NAMED_LANGUAGES.slice(0, 1)): AttrNode {
   if (to === node.type) return node;
+  if (to === "texts") {
+    // what was typed as one text becomes the text in the first language; anything else starts empty
+    const said = node.type === "text" || node.type === "link" || node.type === "date" ? String(node.value ?? "") : "";
+    const langs = languages.length ? languages : NAMED_LANGUAGES.slice(0, 1);
+    return { ...node, type: to, value: null, unit: undefined, stored: undefined, raw: undefined, children: [], texts: langs.map((lang, i) => ({ lang, text: i === 0 ? said : "" })) };
+  }
+  if (node.type === "texts") {
+    if (to === "object") {
+      // the same JSON, read as an ordinary object
+      const stored = node.raw ?? textsToJson(node.texts);
+      const children = Object.entries(typeof stored === "object" && stored !== null ? stored : {}).map(([k, x]) => newLeaf("text", k, String(x)));
+      return { ...node, type: to, value: null, texts: undefined, raw: undefined, children };
+    }
+    // one text is kept: the reader's, else the first there is
+    node = { ...node, type: "text", value: textFor(node.texts, languages[0] ?? ""), texts: undefined, raw: undefined };
+    if (to === "text") return node;
+  }
   if (isComplex(to)) {
     if (isComplex(node.type)) {
       // object ⇄ list: keep children (keys are kept so object→list→object round-trips)

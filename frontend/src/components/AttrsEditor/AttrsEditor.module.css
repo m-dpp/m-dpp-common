@@ -75,3 +75,12 @@
 .importBox { display: flex; flex-direction: column; gap: 10px; }
 .importText { min-height: 220px; font-family: var(--mdpp-mono); font-size: var(--mdpp-fs-xs); resize: vertical; width: 100%; box-sizing: border-box; }
 .importHead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ---------- text per language ---------- */
+.textsEdit { display: grid; gap: 4px; min-width: 0; }
+.textsRow { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.langTag { font-size: var(--mdpp-fs-xs); font-weight: 700; color: var(--mdpp-muted); font-family: var(--mdpp-mono); }
+.langs { margin-left: 8px; display: inline-flex; gap: 3px; vertical-align: baseline; }
+.lang, .langOn { font-size: 10px; font-family: var(--mdpp-mono); padding: 0 4px; border-radius: 4px; border: 1px solid var(--mdpp-border-2); color: var(--mdpp-muted); }
+.langOn { color: var(--mdpp-text); border-color: var(--mdpp-border); background: var(--mdpp-accent-soft); }
+.textsNote { color: var(--mdpp-warn, #9a6700); }
