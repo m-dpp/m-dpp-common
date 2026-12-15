@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "m-dpp-common"
-version = "0.15.0"
+version = "0.19.0"
 description = "Shared infrastructure for the mDPP services: GS1 identifiers, DB plumbing, ORM mixins, the m-dpp-identity client + auth seam, and the RBAC engine. Infrastructure only — no domain logic, and no identity tables: those live in m-dpp-identity."
 requires-python = ">=3.11"
 dependencies = [
@@ -47,6 +47,9 @@ select = [
 ]
 ignore = [
     "B008",     # FastAPI's Depends(...) in argument defaults is how the framework works
+    "B904",     # turning a known error into an HTTP answer is the point; the original adds nothing to it
+    "UP042",    # StrEnum prints differently from (str, Enum); the stored values depend on today's behaviour
+    "SIM108",   # an if/else with a comment on each branch reads better than one long conditional
 ]
 
 [tool.ruff.lint.mccabe]
@@ -57,7 +60,7 @@ max-statements = 60
 
 [tool.ruff.lint.per-file-ignores]
 "vulture_allowlist.py" = ["F821", "B018"]  # only names things; never run
-"tests/*" = ["PLR0915", "C901"]               # a test reads top to bottom
+"tests/*" = ["PLR0915", "C901", "E501"]       # a test reads top to bottom; its data stays on one line
 
 [tool.vulture]
 paths = ["src", "vulture_allowlist.py"]

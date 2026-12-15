@@ -60,7 +60,7 @@ export function AuthProvider({ clientId, onReturn, children }: AuthProviderProps
     if (started.current) return;
     started.current = true;
     void (async () => {
-      let cfg: OidcConfig | null = null;
+      let cfg: OidcConfig | null;
       try {
         const about = await identity.about();
         cfg = about.auth?.oidc ? { issuer: about.auth.oidc.issuer, clientId } : null;

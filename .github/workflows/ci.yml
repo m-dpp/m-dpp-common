@@ -36,15 +36,17 @@ jobs:
       - name: Tests
         working-directory: m-dpp-common/backend
         run: pytest -q
-      # Reporting only until the first clean-up is done (see the findings in
-      # the run's log); then remove `continue-on-error` so they block.
       - name: Lint (ruff)
         working-directory: m-dpp-common/backend
-        continue-on-error: true
-        run: ruff check .
-      - name: Dead code (vulture)
+        run: ruff check . --ignore C901,PLR0915
+      # Reporting only: the functions that are too long or too branched are
+      # listed here until they are split up; then fold this into the step above.
+      - name: Complexity (ruff, reporting only)
         working-directory: m-dpp-common/backend
         continue-on-error: true
+        run: ruff check . --select C901,PLR0915
+      - name: Dead code (vulture)
+        working-directory: m-dpp-common/backend
         run: vulture
 
   frontend:
@@ -68,13 +70,9 @@ jobs:
       - name: Tests
         working-directory: m-dpp-common/frontend
         run: npm test
-      # Reporting only until the first clean-up is done (see the findings in
-      # the run's log); then remove `continue-on-error` so they block.
       - name: Lint (eslint)
         working-directory: m-dpp-common/frontend
-        continue-on-error: true
         run: npm run lint
       - name: Unused code (knip)
         working-directory: m-dpp-common/frontend
-        continue-on-error: true
         run: npm run unused

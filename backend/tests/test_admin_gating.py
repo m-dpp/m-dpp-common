@@ -35,11 +35,26 @@ class Thing(EntityMixin, Base):
     name: Mapped[str] = mapped_column(nullable=False)
 
 
-class Role(RoleMixin, Base): pass
-class RbacAttribute(RbacAttributeMixin, Base): pass
-class AttrPermission(AttrPermissionMixin, Base): pass
-class OrganisationRole(OrganisationRoleMixin, Base): pass
-class ResourcePermission(ResourcePermissionMixin, Base): pass
+class Role(RoleMixin, Base):
+    pass
+
+
+class RbacAttribute(RbacAttributeMixin, Base):
+    pass
+
+
+class AttrPermission(AttrPermissionMixin, Base):
+    pass
+
+
+class OrganisationRole(OrganisationRoleMixin, Base):
+    pass
+
+
+class ResourcePermission(ResourcePermissionMixin, Base):
+    pass
+
+
 
 
 class DenyAllEngine:

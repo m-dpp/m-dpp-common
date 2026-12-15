@@ -395,6 +395,17 @@ entity-agnostic.
   `ADDITIVE_COLUMNS` is replayed at every boot with `ADD COLUMN IF NOT EXISTS`; append, never edit.
   Every app calls it right after `create_all`. A breaking shape still goes through `reset_rbac_tables`.
 
+- 2026-12-15 (0.19.0): **code checks, and a first clean-up.** ruff and vulture (backend),
+  eslint and knip (front end) run in CI (`.github/workflows/ci.yml`) and block; only the
+  complexity findings report without blocking, until `make_rbac_router` is split.
+  - Removed because no service called them: `IdentityClient.list_roles`,
+    `RbacEngine.assert_active_role`, `scoping._true`; in the AttrsEditor model `findNode` and
+    `moveChild`; the `react-dom` dependency, which the library never imports.
+  - A library's public names look unused from inside it. `backend/vulture_allowlist.py` lists
+    them, each with the service that uses it — a name no service uses does not go there.
+  - Backend and front end now carry the same version again (the backend was at 0.15.0 while
+    the tags stood at 0.14.7, so a build from a service's pin failed: `retire_roles` missing).
+
 ## Open questions
 - Whether any mdpp data is non-public (decides how much read-RBAC mdpp needs).
 - ~~One organisation per user, or several.~~ **Resolved 2026-09-20: several.**

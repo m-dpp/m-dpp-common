@@ -20,7 +20,7 @@ not a second copy of the table.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# (name, label, description)
+# each role: its name, its label, its description
 JRC_ROLES: list[tuple[str, str, str]] = [
     ("public", "Public", "Public access — read-only, restricted attributes"),
     ("end_user_professional", "End User Professional", "End-user professional (e.g. retailer, stylist)"),
@@ -42,7 +42,11 @@ JRC_ROLES: list[tuple[str, str, str]] = [
     # installation, reads the rules but cannot rewrite them"). It was always
     # held together with `platform_admin`, by the same organisation, so nobody
     # ever met it as a separate thing — see RETIRED_ROLES below.
-    ("platform_admin", "Platform Admin", "Governs this installation: roles, access rules, the fibre taxonomy, organisations, identities and memberships"),
+    (
+        "platform_admin",
+        "Platform Admin",
+        "Governs this installation: roles, access rules, the fibre taxonomy, organisations, identities and memberships",
+    ),
 ]
 
 #: Roles this library once seeded and no longer defines: retired → the role

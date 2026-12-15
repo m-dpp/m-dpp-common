@@ -30,9 +30,18 @@ class Base(DeclarativeBase):
     pass
 
 
-class Role(RoleMixin, Base): pass
-class AttrPermission(AttrPermissionMixin, Base): pass
-class ResourcePermission(ResourcePermissionMixin, Base): pass
+class Role(RoleMixin, Base):
+    pass
+
+
+class AttrPermission(AttrPermissionMixin, Base):
+    pass
+
+
+class ResourcePermission(ResourcePermissionMixin, Base):
+    pass
+
+
 
 
 # ── the two request-scoped sources ───────────────────────────────────────

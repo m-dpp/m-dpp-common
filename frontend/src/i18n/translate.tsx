@@ -65,7 +65,7 @@ function rich(text: string): ReactNode {
     out.push(TAGS[m[1]](m[2], k++));
     last = m.index + m[0].length;
   }
-  if (last < text.length) out.push(<Fragment key={k++}>{text.slice(last)}</Fragment>);
+  if (last < text.length) out.push(<Fragment key={k}>{text.slice(last)}</Fragment>);
   return out;
 }
 

@@ -21,10 +21,15 @@ export default tseslint.config(
       "no-console": ["warn", { allow: ["warn", "error"] }],
       // A leading underscore says "deliberately unused" (a value dropped while destructuring).
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      // A caught error is turned into a sentence fit to show; attaching the
+      // original as `cause` needs ES2022, and this library is built for ES2020.
+      "preserve-caught-error": "off",
       eqeqeq: ["error", "always", { null: "ignore" }],
       complexity: ["warn", 20],
       "max-lines-per-function": ["warn", { max: 150, skipBlankLines: true, skipComments: true }],
       "max-lines": ["warn", { max: 500, skipBlankLines: true, skipComments: true }],
     },
   },
+  // A test may reach into a value without spelling out its type.
+  { files: ["src/**/*.test.{ts,tsx}"], rules: { "@typescript-eslint/no-explicit-any": "off" } },
 );
