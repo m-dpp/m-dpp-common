@@ -36,7 +36,7 @@ trail exists to answer "who granted this?").
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
@@ -379,7 +379,7 @@ def make_rbac_router(
         if attr is None:
             raise HTTPException(status_code=404, detail="Attribute not found")
         if attr.removed_at is None:
-            attr.removed_at = datetime.now(timezone.utc)
+            attr.removed_at = datetime.now(UTC)
             await db.commit()
 
     @router.post("/attributes/{attribute_id}/restore", dependencies=[UPDATE])

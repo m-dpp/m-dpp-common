@@ -42,8 +42,8 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Integer,
     String,
-    text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column

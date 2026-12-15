@@ -173,9 +173,6 @@ class IdentityClient:
         organisation."""
         return await self._get(f"/organisations/{organisation_id}/keys")
 
-    async def list_roles(self) -> list[dict]:
-        return await self._get("/admin/rbac/roles")
-
     async def about(self) -> dict:
         return await self._get("/about")
 

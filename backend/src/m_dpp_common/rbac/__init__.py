@@ -1,6 +1,15 @@
 from m_dpp_common.rbac.admin import make_rbac_router
 from m_dpp_common.rbac.engine import BoundRbac, RbacEngine, as_roles, principal_roles
 from m_dpp_common.rbac.migration import ensure_rbac_columns, reset_rbac_tables
+from m_dpp_common.rbac.models import (
+    ATTR_ORIGIN_DISCOVERED,
+    ATTR_ORIGIN_MANUAL,
+    AttrPermissionMixin,
+    OrganisationRoleMixin,
+    RbacAttributeMixin,
+    ResourcePermissionMixin,
+    RoleMixin,
+)
 from m_dpp_common.rbac.platform import (
     APP_RESOURCE_TYPES,
     COMMON_RESOURCE_DEFAULTS,
@@ -14,15 +23,6 @@ from m_dpp_common.rbac.platform import (
     permissions_checksum,
     platform_definition_checksum,
     resource_defaults_for,
-)
-from m_dpp_common.rbac.models import (
-    ATTR_ORIGIN_DISCOVERED,
-    ATTR_ORIGIN_MANUAL,
-    AttrPermissionMixin,
-    OrganisationRoleMixin,
-    RbacAttributeMixin,
-    ResourcePermissionMixin,
-    RoleMixin,
 )
 from m_dpp_common.rbac.seed import (
     JRC_ROLES,

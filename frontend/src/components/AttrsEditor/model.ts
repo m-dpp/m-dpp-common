@@ -121,7 +121,7 @@ export function isLanguageTexts(v: unknown, named: readonly string[] = NAMED_LAN
 
 /** What a `texts` leaf stores: its languages that have a text; with none, an empty text
  *  (the attribute stays, as an emptied text does). */
-export function textsToJson(texts: LanguageText[] | undefined): JsonValue {
+function textsToJson(texts: LanguageText[] | undefined): JsonValue {
   const out: JsonObject = {};
   for (const { lang, text } of texts ?? []) {
     // a code that is one already stays as it is spelled; one typed loosely ("DE") is tidied
@@ -132,11 +132,11 @@ export function textsToJson(texts: LanguageText[] | undefined): JsonValue {
 }
 
 /** The one text of a `texts` leaf for a reader of `lang`: theirs, else the first there is. */
-export function textFor(texts: LanguageText[] | undefined, lang: string): string {
+function textFor(texts: LanguageText[] | undefined, lang: string): string {
   const filled = (texts ?? []).filter((x) => x.text.trim());
   return (filled.find((x) => x.lang === lang) ?? filled[0])?.text ?? "";
 }
-export const COMPLEX_TYPES: ComplexType[] = ["object", "list"];
+const COMPLEX_TYPES: ComplexType[] = ["object", "list"];
 export const NODE_TYPES: NodeType[] = [...LEAF_TYPES, ...COMPLEX_TYPES];
 
 export function isComplex(type: NodeType): type is ComplexType {
@@ -144,7 +144,7 @@ export function isComplex(type: NodeType): type is ComplexType {
 }
 
 let _seq = 0;
-export function newId(): string {
+function newId(): string {
   _seq += 1;
   return `n${_seq.toString(36)}${Date.now().toString(36).slice(-4)}`;
 }
@@ -213,7 +213,7 @@ export function isImageObject(v: unknown): v is ImageObject {
  *    before the structure existed, still read as an image) and still is one: it goes back as it
  *    came, so opening a product and saving something else never rewrites it.
  *  - Everything else — chosen as "image link" by hand, or loaded in the structure: the structure. */
-export function imageToJson(value: LeafValue | undefined, stored?: "structure" | "plain"): JsonValue {
+function imageToJson(value: LeafValue | undefined, stored?: "structure" | "plain"): JsonValue {
   if (value === null || value === undefined) return null;
   const text = String(value);
   if (stored === "structure") return { contentUrl: text };
@@ -253,7 +253,7 @@ export function newComplex(type: ComplexType, key = ""): AttrNode {
   return { id: newId(), key, type, value: null, children: [] };
 }
 
-export function defaultValue(type: LeafType): LeafValue {
+function defaultValue(type: LeafType): LeafValue {
   switch (type) {
     case "number":
     case "quantity":
@@ -326,7 +326,7 @@ export function nodeToJson(node: AttrNode): JsonValue {
 }
 
 /** Children of an object → JSON. Empty keys are skipped; a duplicate key: the last one wins. */
-export function childrenToJson(children: AttrNode[]): JsonObject {
+function childrenToJson(children: AttrNode[]): JsonObject {
   const out: JsonObject = {};
   for (const c of children) {
     const k = c.key.trim();
@@ -449,15 +449,6 @@ export function countDescendants(node: AttrNode): number {
 
 // ---------------------------------------------------------------- tree ops (immutable)
 
-export function findNode(nodes: AttrNode[], id: string): AttrNode | undefined {
-  for (const n of nodes) {
-    if (n.id === id) return n;
-    const hit = findNode(n.children, id);
-    if (hit) return hit;
-  }
-  return undefined;
-}
-
 export function updateNode(nodes: AttrNode[], id: string, fn: (n: AttrNode) => AttrNode): AttrNode[] {
   let changed = false;
   const out = nodes.map((n) => {
@@ -493,18 +484,6 @@ export function removeNode(nodes: AttrNode[], id: string): AttrNode[] {
 export function addChild(nodes: AttrNode[], parentId: string | null, child: AttrNode): AttrNode[] {
   if (parentId === null) return [...nodes, child];
   return updateNode(nodes, parentId, (n) => ({ ...n, children: [...n.children, child], collapsed: false }));
-}
-
-export function moveChild(nodes: AttrNode[], parentId: string | null, from: number, to: number): AttrNode[] {
-  const reorder = (arr: AttrNode[]) => {
-    if (to < 0 || to >= arr.length || from === to) return arr;
-    const copy = arr.slice();
-    const [item] = copy.splice(from, 1);
-    copy.splice(to, 0, item);
-    return copy;
-  };
-  if (parentId === null) return reorder(nodes);
-  return updateNode(nodes, parentId, (n) => ({ ...n, children: reorder(n.children) }));
 }
 
 /** Keys used more than once among an object's children (trimmed, non-empty). */

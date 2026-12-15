@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from typing import Iterable
+from collections.abc import Iterable
 
 from sqlalchemy import false, or_, true
 
@@ -121,7 +121,3 @@ def _as_uuid(v):
 
 def _false(_column):
     return false()
-
-
-def _true(_column):
-    return true()

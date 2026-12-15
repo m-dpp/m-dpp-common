@@ -1,3 +1,4 @@
+from datetime import UTC
 from types import SimpleNamespace
 
 import pytest
@@ -165,11 +166,12 @@ def test_retire_and_restore_are_served():
 
 
 def test_attribute_out_carries_removed_at():
-    from datetime import datetime, timezone
+    from datetime import datetime
+
     from m_dpp_common.rbac.admin import _attribute_out
     live = SimpleNamespace(id="x", entity_type="products", attr_key="k", origin="discovered", description="", removed_at=None)
     assert _attribute_out(live)["removed_at"] is None
-    when = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
+    when = datetime(2026, 10, 5, 12, 0, tzinfo=UTC)
     gone = SimpleNamespace(**{**vars(live), "removed_at": when})
     assert _attribute_out(gone)["removed_at"] == when.isoformat()
 

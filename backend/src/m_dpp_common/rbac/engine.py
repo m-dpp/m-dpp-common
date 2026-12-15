@@ -71,17 +71,6 @@ class RbacEngine:
 
     # ------------------------------------------------------------------ roles
 
-    async def assert_active_role(self, role_name: str, db: AsyncSession) -> None:
-        """403 unless `role_name` is a stored, active role (no-op without a role model)."""
-        if self._Role is None:
-            return
-        result = await db.execute(select(self._Role).where(self._Role.name == role_name))
-        role = result.scalar_one_or_none()
-        if role is None or not role.active:
-            raise HTTPException(
-                status_code=403, detail=f"Role '{role_name}' is unknown or inactive"
-            )
-
     async def active_roles(self, roles: Roles, db: AsyncSession) -> list[str]:
         """The subset of `roles` that are stored and active. 403 when none is —
         a principal must hold at least one usable role."""
