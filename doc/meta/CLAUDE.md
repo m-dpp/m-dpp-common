@@ -324,6 +324,13 @@ entity-agnostic.
   writing it out is not always the identity (`{"value": 5, "unit": ""}` → `5`); the "change" was
   then named in the PATCH and the server refused the whole save over an attribute the person never
   touched. `ImageThumb` is keyed by its address, so a load that failed while typing does not stick.
+- 2026-12-15 (0.17.1): **Every image link is stored as `{"contentUrl": "…"}`** — the owner's
+  correction of 0.17.0, which wrapped only an address that did not name its format: "exactly as
+  number + unit — if it is an image link, say that in the structure". So the STRUCTURE is the
+  type and the address is not asked. A bare address that names an image format is still READ as an
+  image (how images were stored before, and all existing data) and is written back as it came
+  (`AttrNode.stored === "plain"`) until someone edits it into something else or chooses the type
+  again; nothing is migrated and no untouched value is rewritten. `imageToJson` holds the rule.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

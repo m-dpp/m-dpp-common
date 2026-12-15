@@ -45,7 +45,7 @@ export const attrs = bundle({
     typeLabel: "type",
     linkTitle: "Stored as a plain URL string; shown as a link that opens in a new tab. The attribute's name is the link's label.",
     imageTitle:
-      "Shown as a picture wherever the value is shown. An address that says it is an image (.png .jpg .webp …, an fm=/format= query parameter, or a data:image URI) is stored as a plain URL string; any other address is stored as {\"contentUrl\": …}, so that it stays an image link.",
+      "Shown as a picture wherever the value is shown. Stored as {\"contentUrl\": …}: the structure says it is an image link, whatever the address looks like.",
     open: "open ↗",
     openTitle: "Open in a new tab",
     duplicateName: "Duplicate name — the last one wins",
@@ -125,7 +125,7 @@ export const attrs = bundle({
     typeLabel: "type",
     linkTitle: "Opgeslagen als gewone URL-tekst; getoond als link die in een nieuw tabblad opent. De naam van het kenmerk is het label van de link.",
     imageTitle:
-      "Getoond als afbeelding, overal waar de waarde wordt getoond. Een adres dat zelf zegt dat het een afbeelding is (.png .jpg .webp …, een queryparameter fm=/format= of een data:image-URI) wordt opgeslagen als gewone URL-tekst; elk ander adres als {\"contentUrl\": …}, zodat het een afbeeldingslink blijft.",
+      "Getoond als afbeelding, overal waar de waarde wordt getoond. Opgeslagen als {\"contentUrl\": …}: de structuur zegt dat het een afbeeldingslink is, hoe het adres er ook uitziet.",
     open: "openen ↗",
     openTitle: "In een nieuw tabblad openen",
     duplicateName: "Dubbele naam — de laatste geldt",

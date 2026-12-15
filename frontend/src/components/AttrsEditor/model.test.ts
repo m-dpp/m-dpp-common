@@ -122,59 +122,43 @@ describe("coercion", () => {
   const OPAQUE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10";
   const WRAPPED = { contentUrl: OPAQUE };
 
-  it("stores an image link whose address does not say so in the shape that does", () => {
-    // chosen as "image link" in the editor: without the shape it would come back as a link
-    expect(inferType(OPAQUE)).toBe("link");
-    expect(toJson([newLeaf("image", "photo", OPAQUE)])).toEqual({ photo: WRAPPED });
-    // and it survives the round trip, as an image leaf holding the bare address
-    const [n] = fromJson({ photo: WRAPPED });
-    expect(n.type).toBe("image");
-    expect(n.value).toBe(OPAQUE);
-    expect(n.children).toEqual([]);
-    expect(toJson([n])).toEqual({ photo: WRAPPED });
-    expect(inferType(WRAPPED)).toBe("image");
-  });
+  const JPG = "https://cdn.example/p/jacket.jpg";
 
-  it("never wraps an address that says it is an image, so existing data is not rewritten", () => {
-    for (const url of ["https://cdn.example/p/jacket.jpg", "https://cdn.example/img/abc?fm=webp", "data:image/png;base64,iVBORw0KGgo="]) {
-      expect(toJson([newLeaf("image", "photo", url)])).toEqual({ photo: url });
-      expect(toJson(fromJson({ photo: url }))).toEqual({ photo: url });
-    }
-  });
-
-  it("writes back what arrived wrapped exactly as it arrived, whatever its address", () => {
-    // an API client may wrap any address; opening the product and saving must not rewrite it
-    for (const contentUrl of [OPAQUE, "https://cdn.example/a.png", "", "not an address", `  ${OPAQUE}  `, "data:image/png;base64,AA"]) {
-      const v = { photo: { contentUrl } };
-      const [n] = fromJson(v);
+  it("stores an image link as {contentUrl}: the structure says what it is, not the address", () => {
+    // chosen as "image link" in the editor — whatever the address looks like
+    for (const url of [OPAQUE, JPG, "https://cdn.example/img/abc?fm=webp", "data:image/png;base64,iVBORw0KGgo=", "not a url", "cdn.example/photo"]) {
+      const stored = toJson([newLeaf("image", "photo", url)]);
+      expect(stored).toEqual({ photo: { contentUrl: url } });
+      const [n] = fromJson(stored);
       expect(n.type).toBe("image");
-      expect(toJson([n])).toEqual(v);
+      expect(n.value).toBe(url);
+      expect(toJson([n])).toEqual(stored);
     }
-    // and it stays wrapped while its address is edited: the choice was made, it is kept
-    const [n] = fromJson({ photo: WRAPPED });
-    expect(toJson([{ ...n, value: "https://cdn.example/p/jacket.jpg" }])).toEqual({ photo: { contentUrl: "https://cdn.example/p/jacket.jpg" } });
+    expect(toJson([newLeaf("image", "photo", `  ${OPAQUE}  `)])).toEqual({ photo: WRAPPED }); // trimmed
+    expect(toJson([newLeaf("image", "photo", "")])).toEqual({ photo: "" }); // nothing typed, nothing stored
+    expect(inferType(OPAQUE)).toBe("link"); // a bare address that does not say so is a link
   });
 
-  it("keeps the choice 'image link' for whatever was typed, and stores nothing for nothing", () => {
-    expect(toJson([newLeaf("image", "photo", "")])).toEqual({ photo: "" });
-    expect(toJson([newLeaf("image", "photo", "   ")])).toEqual({ photo: "   " });
-    expect(toJson([newLeaf("image", "photo", `  ${OPAQUE}  `)])).toEqual({ photo: WRAPPED }); // trimmed
-    // not something a page can draw — still an image link after a reload, shown as broken, not turned into text
-    for (const typed of ["not a url", "cdn.example/photo", "javascript:alert(1)"]) {
-      const stored = toJson([newLeaf("image", "photo", typed)]);
-      expect(stored).toEqual({ photo: { contentUrl: typed } });
-      expect(fromJson(stored)[0].type).toBe("image");
+  it("leaves a bare image address from before the structure as it is, until someone changes it", () => {
+    const [n] = fromJson({ photo: JPG });
+    expect(n.type).toBe("image");
+    expect(toJson([n])).toEqual({ photo: JPG }); // opened and saved: untouched
+    expect(toJson([{ ...n, value: "https://cdn.example/other.png" }])).toEqual({ photo: "https://cdn.example/other.png" });
+    expect(toJson([{ ...n, value: OPAQUE }])).toEqual({ photo: WRAPPED }); // no longer says so itself
+    // the type chosen again by hand: the structure
+    expect(toJson([changeType(changeType(n, "text"), "image")])).toEqual({ photo: { contentUrl: JPG } });
+  });
+
+  it("writes back what arrived in the structure exactly as it arrived", () => {
+    for (const contentUrl of [OPAQUE, JPG, "", "not an address", `  ${OPAQUE}  `]) {
+      const v = { photo: { contentUrl } };
+      expect(toJson(fromJson(v))).toEqual(v);
     }
-    // while typing: each state is stored as what it is at that moment
-    const typing = (value: string) => toJson([newLeaf("image", "p", value)]).p;
-    expect(typing("https://e.com/a.jp")).toEqual({ contentUrl: "https://e.com/a.jp" });
-    expect(typing("https://e.com/a.jpg")).toBe("https://e.com/a.jpg");
-    expect(typing("https://e.com/a.jpgx")).toEqual({ contentUrl: "https://e.com/a.jpgx" });
   });
 
   it("saving twice changes nothing more", () => {
-    for (const v of ["", "not a url", OPAQUE, WRAPPED, "https://cdn.example/a.jpg", { contentUrl: "https://cdn.example/a.jpg" }]) {
-      const once = toJson([{ ...fromJson({ p: v })[0], type: "image" as const }]);
+    for (const v of ["", "not a url", OPAQUE, WRAPPED, JPG, { contentUrl: JPG }]) {
+      const once = toJson([changeType(changeType(fromJson({ p: v })[0], "text"), "image")]);
       expect(toJson(fromJson(once))).toEqual(once);
     }
   });
@@ -200,9 +184,6 @@ describe("coercion", () => {
     expect(toJson([changeType(n, "link")])).toEqual({ photo: OPAQUE });
     expect(toJson([changeType(n, "text")])).toEqual({ photo: OPAQUE });
     expect(toJson([changeType(newLeaf("link", "photo", OPAQUE), "image")])).toEqual({ photo: WRAPPED });
-    // a type chosen by hand starts from the value alone: image → text → image of a .jpg is a plain string
-    const jpg = fromJson({ photo: { contentUrl: "https://cdn.example/a.jpg" } })[0];
-    expect(toJson([changeType(changeType(jpg, "text"), "image")])).toEqual({ photo: "https://cdn.example/a.jpg" });
   });
 
   it("changeType complex → leaf drops the subtree, leaf → complex starts empty", () => {
