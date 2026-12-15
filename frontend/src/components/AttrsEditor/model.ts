@@ -4,17 +4,28 @@
  * - leaf:    text | number | quantity | boolean | date | link | image
  *            (date     = ISO calendar date "YYYY-MM-DD";
  *             link     = an http(s) URL that is not an image — stored as a plain string;
- *             image    = a URL string pointing at an image — stored as a plain string,
- *                        recognised by extension, by an image format in its `fm=`/`format=`
- *                        query parameter, or as a data:image/ URI;
+ *             image    = the address of a picture. One that SAYS it is an image — by its
+ *                        extension, by an image format in its `fm=`/`format=` query parameter,
+ *                        or as a data:image/ URI — is stored as a plain string. One that does
+ *                        not (many image services hand out addresses with no `.jpg` in them)
+ *                        is stored as `{"contentUrl": "https://…"}` — that one key and
+ *                        nothing else; `contentUrl` is schema.org's name for the address of
+ *                        the file itself — because nothing in such an address could tell a
+ *                        reader what it is. Same idea as the quantity below: when the value
+ *                        cannot say what it is, its shape does. No "@type" is stored: JSON-LD
+ *                        is added where data is served, never kept in it. A value that ARRIVED in
+ *                        that shape goes back in it untouched, whatever its address looks like:
+ *                        opening a product and saving something else never rewrites it;
  *             quantity = a number with a unit of measure, stored as `{"value": 12, "unit": "cm"}`
  *                        — schema.org's QuantitativeValue shape, which GS1 Web Vocab shares.
  *                        With an empty unit it collapses back to a bare number, so data that
  *                        never had a unit is untouched.)
  * - complex: object (named children) | list (ordered, unnamed children)
  *
- * **Types are never stored.** Every leaf type is inferred from the shape of the value, so a
- * passport viewer that has only the JSON can render it the same way this editor does.
+ * **Types are never stored beside the value.** Every leaf type is inferred from the shape of
+ * the value, so a passport viewer that has only the JSON can render it the same way this
+ * editor does — and never has to guess from an attribute's NAME. passport-app carries a
+ * port of `inferType` (`passport-app/backend/app/values.py`); change the two together.
  *
  * Free-form: any key, any depth, no schema. All operations are immutable and
  * return new arrays so React state stays simple.
@@ -31,6 +42,11 @@ export type LeafValue = string | number | boolean | null;
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
+/** The stored shape of an `image` leaf whose address does not say it is an image. */
+export interface ImageObject {
+  contentUrl: string;
+}
+
 /** The stored shape of a `quantity` leaf. */
 export interface Quantity {
   value: number | null;
@@ -46,6 +62,8 @@ export interface AttrNode {
   value: LeafValue;
   /** `quantity` leaves only: the unit of measure ("cm", "kg", "gsm"…). */
   unit?: string;
+  /** `image` leaves only: the value was loaded as `{"contentUrl": …}`, so it is written back as that. */
+  wrapped?: boolean;
   /** Complex nodes only. */
   children: AttrNode[];
   collapsed?: boolean;
@@ -113,6 +131,32 @@ export function isRenderableImageSrc(v: unknown): v is string {
   return typeof v === "string" && (/^https?:\/\//i.test(v.trim()) || IMAGE_DATA_RE.test(v.trim()));
 }
 
+/** `{"contentUrl": "…"}` and nothing else. The shape is the type, so it must be
+ *  exact: an object with any other key beside it is an ordinary object. Whether the
+ *  address can be drawn is a separate question (`isRenderableImageSrc`). */
+export function isImageObject(v: unknown): v is ImageObject {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
+  if (Object.keys(v).length !== 1) return false;
+  return typeof (v as Record<string, unknown>).contentUrl === "string";
+}
+
+/** How an image leaf is stored.
+ *  - It arrived as `{"contentUrl": …}` (`wrapped`): it goes back as one, with the address exactly
+ *    as it stands — a value nobody touched is never rewritten by a save.
+ *  - Its address says it is an image: a plain string, so data from before this shape existed
+ *    is never rewritten either.
+ *  - Anything else that was typed: wrapped, or the choice "image link" would be lost at the
+ *    next load. That includes an address the page cannot draw (no http(s), a typo) — it stays
+ *    an image link, shown as broken, instead of silently turning into text.
+ *  - Nothing typed: an empty string, as before. */
+export function imageToJson(value: LeafValue | undefined, wrapped = false): JsonValue {
+  if (value === null || value === undefined) return null;
+  const text = String(value);
+  if (wrapped) return { contentUrl: text };
+  const url = text.trim();
+  return url !== "" && !isImageUrl(url) ? { contentUrl: url } : text;
+}
+
 /** `{value, unit}` and nothing else: a number (or null while being typed) with a unit string.
  *  Any extra key makes it an ordinary object — the shape is the type, so it must be exact. */
 export function isQuantity(v: unknown): v is Quantity {
@@ -125,7 +169,7 @@ export function isQuantity(v: unknown): v is Quantity {
 
 export function inferType(v: unknown): NodeType {
   if (Array.isArray(v)) return "list";
-  if (v !== null && typeof v === "object") return isQuantity(v) ? "quantity" : "object";
+  if (v !== null && typeof v === "object") return isQuantity(v) ? "quantity" : isImageObject(v) ? "image" : "object";
   if (typeof v === "number") return "number";
   if (typeof v === "boolean") return "boolean";
   if (isDateString(v)) return "date";
@@ -180,6 +224,9 @@ export function fromJsonValue(key: string, v: unknown): AttrNode {
     const q = v as Quantity;
     return { id: newId(), key, type, value: q.value, unit: q.unit, children: [] };
   }
+  if (type === "image" && isImageObject(v)) {
+    return { id: newId(), key, type, value: v.contentUrl, wrapped: true, children: [] };
+  }
   const value: LeafValue = v === undefined ? null : (v as LeafValue);
   return { id: newId(), key, type, value: type === "text" && value !== null && typeof value !== "string" ? String(value) : value, children: [] };
 }
@@ -202,6 +249,7 @@ export function nodeToJson(node: AttrNode): JsonValue {
     return unit ? { value, unit } : value;
   }
   if (node.type === "boolean") return node.value === true;
+  if (node.type === "image") return imageToJson(node.value, node.wrapped);
   return node.value === null || node.value === undefined ? null : String(node.value);
 }
 
@@ -291,10 +339,11 @@ export function changeType(node: AttrNode, to: NodeType): AttrNode {
       // object ⇄ list: keep children (keys are kept so object→list→object round-trips)
       return { ...node, type: to };
     }
-    return { ...node, type: to, value: null, unit: undefined, children: [] };
+    return { ...node, type: to, value: null, unit: undefined, wrapped: undefined, children: [] };
   }
   const value = coerceValue(isComplex(node.type) ? null : node.value, to);
-  return { ...node, type: to, value, unit: to === "quantity" ? node.unit ?? "" : undefined, children: [] };
+  // a type chosen by hand starts from the value alone: how it used to be stored is forgotten
+  return { ...node, type: to, value, unit: to === "quantity" ? node.unit ?? "" : undefined, wrapped: undefined, children: [] };
 }
 
 export function hasChildren(node: AttrNode): boolean {

@@ -45,7 +45,7 @@ export const attrs = bundle({
     typeLabel: "type",
     linkTitle: "Stored as a plain URL string; shown as a link that opens in a new tab. The attribute's name is the link's label.",
     imageTitle:
-      "Stored as a plain URL string; recognised as an image by its extension (.png .jpg .webp …), by an fm=/format= query parameter, or as a data:image URI",
+      "Shown as a picture wherever the value is shown. An address that says it is an image (.png .jpg .webp …, an fm=/format= query parameter, or a data:image URI) is stored as a plain URL string; any other address is stored as {\"contentUrl\": …}, so that it stays an image link.",
     open: "open ↗",
     openTitle: "Open in a new tab",
     duplicateName: "Duplicate name — the last one wins",
@@ -69,7 +69,7 @@ export const attrs = bundle({
     previewKeysOverwrites_one: "{count} key · overwrites {keys}.",
     previewKeysOverwrites_other: "{count} keys · overwrites {keys}.",
     inferenceHint:
-      "URLs become links, image URLs image links, <code>{value, unit}</code> a number with a unit, <code>YYYY-MM-DD</code> a date.",
+      "URLs become links, image URLs and <code>{\"contentUrl\": …}</code> image links, <code>{value, unit}</code> a number with a unit, <code>YYYY-MM-DD</code> a date.",
 
     empty: "No attributes",
 
@@ -125,7 +125,7 @@ export const attrs = bundle({
     typeLabel: "type",
     linkTitle: "Opgeslagen als gewone URL-tekst; getoond als link die in een nieuw tabblad opent. De naam van het kenmerk is het label van de link.",
     imageTitle:
-      "Opgeslagen als gewone URL-tekst; herkend als afbeelding aan de extensie (.png .jpg .webp …), aan een queryparameter fm=/format= of als data:image-URI",
+      "Getoond als afbeelding, overal waar de waarde wordt getoond. Een adres dat zelf zegt dat het een afbeelding is (.png .jpg .webp …, een queryparameter fm=/format= of een data:image-URI) wordt opgeslagen als gewone URL-tekst; elk ander adres als {\"contentUrl\": …}, zodat het een afbeeldingslink blijft.",
     open: "openen ↗",
     openTitle: "In een nieuw tabblad openen",
     duplicateName: "Dubbele naam — de laatste geldt",
@@ -149,7 +149,7 @@ export const attrs = bundle({
     previewKeysOverwrites_one: "{count} sleutel · overschrijft {keys}.",
     previewKeysOverwrites_other: "{count} sleutels · overschrijft {keys}.",
     inferenceHint:
-      "URL's worden links, afbeeldings-URL's afbeeldingslinks, <code>{value, unit}</code> een getal met eenheid, <code>YYYY-MM-DD</code> een datum.",
+      "URL's worden links, afbeeldings-URL's en <code>{\"contentUrl\": …}</code> afbeeldingslinks, <code>{value, unit}</code> een getal met eenheid, <code>YYYY-MM-DD</code> een datum.",
 
     empty: "Geen kenmerken",
 

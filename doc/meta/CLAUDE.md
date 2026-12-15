@@ -305,6 +305,25 @@ entity-agnostic.
   when the product is public, so the button needs no knowledge of draft/published and works in
   mdpp-app, which has no product table. Host: `VITE_PASSPORT_BASE`, else `dpp.`/`mdpp.` →
   `passport.`, else `:3004`. Shown in the path cell of Declarations and Tests.
+- 2026-12-14 (0.17.0): **An image link is stored by shape when its address does not say what it
+  is.** SUPERSEDES the 0.10.1 entry's "no wrapper object". The owner chose "image link" for an
+  address with no `.jpg` in it (image services hand those out), and the choice was gone at the next
+  load, because the type was only ever inferred from the address. Now, as with the quantity:
+  an address that names its format stays a plain string (existing data is never rewritten); any
+  other non-empty value typed under "image link" is stored as `{"contentUrl": "…"}` — that ONE key,
+  recognised by `isImageObject` only in exactly that shape. No `"@type"`: JSON-LD is added where
+  data is served, never stored (considered and dropped; `contentUrl` is schema.org's name for the
+  address of the file). A value that ARRIVED in that shape is written back in it untouched
+  (`AttrNode.wrapped`), so opening and saving never rewrites what nobody edited; choosing another
+  type by hand forgets it. Types are still never stored BESIDE the value — the shape is the type.
+  `inference.cases.json` is run by `model.test.ts` AND, as a byte-identical copy, by passport-app's
+  tests: the viewer's port of `inferType` (`passport-app/backend/app/values.py`) and this editor
+  must classify every value alike. Change a rule on one side and the other side's tests fail.
+- 2026-12-14 (0.17.0): AttrsEditor's `emit` passes READ-ONLY keys back exactly as they came. A row
+  nobody can edit was still re-serialised from its node, and reading a value into the tree and
+  writing it out is not always the identity (`{"value": 5, "unit": ""}` → `5`); the "change" was
+  then named in the PATCH and the server refused the whole save over an attribute the person never
+  touched. `ImageThumb` is keyed by its address, so a load that failed while typing does not stick.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

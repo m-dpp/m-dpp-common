@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import CASES from "./inference.cases.json";
 import {
   addChild,
   changeType,
@@ -6,6 +7,7 @@ import {
   duplicateKeys,
   fromJson,
   inferType,
+  isImageObject,
   isQuantity,
   mergeImported,
   newComplex,
@@ -38,7 +40,7 @@ describe("inferType", () => {
     expect(inferType({})).toBe("object");
   });
 
-  it("recognises image links by extension or data URI, never by scheme alone", () => {
+  it("recognises an address that names its format as an image link, never by scheme alone", () => {
     expect(inferType("https://cdn.example/p/jacket.jpg")).toBe("image");
     expect(inferType("https://cdn.example/p/jacket.PNG?w=400#x")).toBe("image");
     expect(inferType("http://cdn.example/a.webp")).toBe("image");
@@ -51,6 +53,22 @@ describe("inferType", () => {
     expect(inferType("https://example.com/report.pdf")).toBe("link");
     expect(inferType("javascript:alert(1).png")).toBe("text");
     expect(inferType("photo.jpg")).toBe("text");
+  });
+});
+
+// One list of cases, run here AND by passport-app (backend/tests/inference_cases.json is the
+// same file): the viewer reads a value exactly as this editor does, or one of the two fails.
+describe("inferType — the cases shared with passport-app", () => {
+  it.each((CASES as { cases: { value: unknown; type: string; why?: string }[] }).cases.map((c) => [JSON.stringify(c.value).slice(0, 70), c] as const))(
+    "%s",
+    (_label, c) => {
+      expect(inferType(c.value)).toBe(c.type);
+    },
+  );
+
+  it("longer than 4096 characters is text, whatever it looks like", () => {
+    expect(inferType("https://cdn.example/" + "a".repeat(4096) + ".jpg")).toBe("text");
+    expect(inferType("https://cdn.example/" + "a".repeat(4000) + ".jpg")).toBe("image");
   });
 });
 
@@ -92,11 +110,99 @@ describe("coercion", () => {
     expect(coerceValue(42, "image")).toBe("");
   });
 
-  it("round-trips an image link as a plain string", () => {
+  it("round-trips an image link whose address names its format as a plain string", () => {
     const v = { photo: "https://cdn.example/p/jacket.jpg" };
     const [n] = fromJson(v);
     expect(n.type).toBe("image");
     expect(toJson([n])).toEqual(v);
+  });
+
+  // ---- an image link whose address does not say it is an image
+
+  const OPAQUE = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10";
+  const WRAPPED = { contentUrl: OPAQUE };
+
+  it("stores an image link whose address does not say so in the shape that does", () => {
+    // chosen as "image link" in the editor: without the shape it would come back as a link
+    expect(inferType(OPAQUE)).toBe("link");
+    expect(toJson([newLeaf("image", "photo", OPAQUE)])).toEqual({ photo: WRAPPED });
+    // and it survives the round trip, as an image leaf holding the bare address
+    const [n] = fromJson({ photo: WRAPPED });
+    expect(n.type).toBe("image");
+    expect(n.value).toBe(OPAQUE);
+    expect(n.children).toEqual([]);
+    expect(toJson([n])).toEqual({ photo: WRAPPED });
+    expect(inferType(WRAPPED)).toBe("image");
+  });
+
+  it("never wraps an address that says it is an image, so existing data is not rewritten", () => {
+    for (const url of ["https://cdn.example/p/jacket.jpg", "https://cdn.example/img/abc?fm=webp", "data:image/png;base64,iVBORw0KGgo="]) {
+      expect(toJson([newLeaf("image", "photo", url)])).toEqual({ photo: url });
+      expect(toJson(fromJson({ photo: url }))).toEqual({ photo: url });
+    }
+  });
+
+  it("writes back what arrived wrapped exactly as it arrived, whatever its address", () => {
+    // an API client may wrap any address; opening the product and saving must not rewrite it
+    for (const contentUrl of [OPAQUE, "https://cdn.example/a.png", "", "not an address", `  ${OPAQUE}  `, "data:image/png;base64,AA"]) {
+      const v = { photo: { contentUrl } };
+      const [n] = fromJson(v);
+      expect(n.type).toBe("image");
+      expect(toJson([n])).toEqual(v);
+    }
+    // and it stays wrapped while its address is edited: the choice was made, it is kept
+    const [n] = fromJson({ photo: WRAPPED });
+    expect(toJson([{ ...n, value: "https://cdn.example/p/jacket.jpg" }])).toEqual({ photo: { contentUrl: "https://cdn.example/p/jacket.jpg" } });
+  });
+
+  it("keeps the choice 'image link' for whatever was typed, and stores nothing for nothing", () => {
+    expect(toJson([newLeaf("image", "photo", "")])).toEqual({ photo: "" });
+    expect(toJson([newLeaf("image", "photo", "   ")])).toEqual({ photo: "   " });
+    expect(toJson([newLeaf("image", "photo", `  ${OPAQUE}  `)])).toEqual({ photo: WRAPPED }); // trimmed
+    // not something a page can draw — still an image link after a reload, shown as broken, not turned into text
+    for (const typed of ["not a url", "cdn.example/photo", "javascript:alert(1)"]) {
+      const stored = toJson([newLeaf("image", "photo", typed)]);
+      expect(stored).toEqual({ photo: { contentUrl: typed } });
+      expect(fromJson(stored)[0].type).toBe("image");
+    }
+    // while typing: each state is stored as what it is at that moment
+    const typing = (value: string) => toJson([newLeaf("image", "p", value)]).p;
+    expect(typing("https://e.com/a.jp")).toEqual({ contentUrl: "https://e.com/a.jp" });
+    expect(typing("https://e.com/a.jpg")).toBe("https://e.com/a.jpg");
+    expect(typing("https://e.com/a.jpgx")).toEqual({ contentUrl: "https://e.com/a.jpgx" });
+  });
+
+  it("saving twice changes nothing more", () => {
+    for (const v of ["", "not a url", OPAQUE, WRAPPED, "https://cdn.example/a.jpg", { contentUrl: "https://cdn.example/a.jpg" }]) {
+      const once = toJson([{ ...fromJson({ p: v })[0], type: "image" as const }]);
+      expect(toJson(fromJson(once))).toEqual(once);
+    }
+  });
+
+  it("the shape is exact: any other object is an ordinary object", () => {
+    expect(isImageObject(WRAPPED)).toBe(true);
+    expect(inferType({ ...WRAPPED, caption: "front" })).toBe("object");
+    expect(inferType({ "@type": "ImageObject", contentUrl: OPAQUE })).toBe("object"); // no JSON-LD in stored data
+    expect(inferType({ contentUrl: 42 })).toBe("object");
+    expect(inferType({ contentUrl: [OPAQUE] })).toBe("object");
+    expect(inferType({ url: OPAQUE })).toBe("object");
+    // and such an object round-trips untouched
+    const odd = { pic: { ...WRAPPED, caption: "front" } };
+    expect(toJson(fromJson(odd))).toEqual(odd);
+  });
+
+  it("keeps the choice inside lists and objects, and drops it when the type changes", () => {
+    const v = { photos: ["https://cdn.example/a.jpg", WRAPPED], more: { detail: WRAPPED } };
+    const nodes = fromJson(v);
+    expect(nodes[0].children.map((c) => c.type)).toEqual(["image", "image"]);
+    expect(toJson(nodes)).toEqual(v);
+    const [n] = fromJson({ photo: WRAPPED });
+    expect(toJson([changeType(n, "link")])).toEqual({ photo: OPAQUE });
+    expect(toJson([changeType(n, "text")])).toEqual({ photo: OPAQUE });
+    expect(toJson([changeType(newLeaf("link", "photo", OPAQUE), "image")])).toEqual({ photo: WRAPPED });
+    // a type chosen by hand starts from the value alone: image → text → image of a .jpg is a plain string
+    const jpg = fromJson({ photo: { contentUrl: "https://cdn.example/a.jpg" } })[0];
+    expect(toJson([changeType(changeType(jpg, "text"), "image")])).toEqual({ photo: "https://cdn.example/a.jpg" });
   });
 
   it("changeType complex → leaf drops the subtree, leaf → complex starts empty", () => {

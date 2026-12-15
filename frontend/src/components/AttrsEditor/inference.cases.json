@@ -1,0 +1,485 @@
+{
+ "about": "What each attribute value IS, by its shape alone. The SAME file is run by the attribute editor's tests (m-dpp-common/frontend/src/components/AttrsEditor/inference.cases.json, model.test.ts) and by passport-app's (passport-app/backend/tests/inference_cases.json, test_values.py). The two copies must be identical: change a rule on one side and the other side's tests fail.",
+ "cases": [
+  {
+   "value": "x",
+   "type": "text"
+  },
+  {
+   "value": "",
+   "type": "text"
+  },
+  {
+   "value": null,
+   "type": "text"
+  },
+  {
+   "value": 3,
+   "type": "number"
+  },
+  {
+   "value": 0,
+   "type": "number"
+  },
+  {
+   "value": -1.5,
+   "type": "number"
+  },
+  {
+   "value": true,
+   "type": "boolean"
+  },
+  {
+   "value": false,
+   "type": "boolean"
+  },
+  {
+   "value": [],
+   "type": "list"
+  },
+  {
+   "value": [
+    1,
+    "a"
+   ],
+   "type": "list"
+  },
+  {
+   "value": {},
+   "type": "object"
+  },
+  {
+   "value": {
+    "a": 1
+   },
+   "type": "object"
+  },
+  {
+   "value": "2026-03-15",
+   "type": "date"
+  },
+  {
+   "value": "2024-02-29",
+   "type": "date"
+  },
+  {
+   "value": "2026-03-15T10:00:00Z",
+   "type": "text",
+   "why": "a moment, not a calendar date"
+  },
+  {
+   "value": " 2026-03-15",
+   "type": "text",
+   "why": "dates are not trimmed"
+  },
+  {
+   "value": "2026-13-01",
+   "type": "text"
+  },
+  {
+   "value": "2026-00-10",
+   "type": "text"
+  },
+  {
+   "value": "2026-01-32",
+   "type": "text"
+  },
+  {
+   "value": "20260315",
+   "type": "text"
+  },
+  {
+   "value": "2026-3-5",
+   "type": "text"
+  },
+  {
+   "value": "15-03-2026",
+   "type": "text"
+  },
+  {
+   "value": "https://cdn.example/p/jacket.jpg",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/p/jacket.PNG?w=400#x",
+   "type": "image"
+  },
+  {
+   "value": "http://cdn.example/a.webp",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.jpeg",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.gif",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.avif",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.svg",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.bmp",
+   "type": "image"
+  },
+  {
+   "value": "HTTPS://CDN.EXAMPLE/A.JPG",
+   "type": "image"
+  },
+  {
+   "value": "  https://cdn.example/a.jpg  ",
+   "type": "image",
+   "why": "trimmed"
+  },
+  {
+   "value": "https://cdn.example/a.jpg?",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a.jpg#frag",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/a b.jpg",
+   "type": "image",
+   "why": "a space in the path is accepted"
+  },
+  {
+   "value": "https://x.example/y?file=a.jpg",
+   "type": "image",
+   "why": "the query ends in an extension"
+  },
+  {
+   "value": "https://x.example?a.png",
+   "type": "image"
+  },
+  {
+   "value": "https://x.example:8080/a.jpg",
+   "type": "image"
+  },
+  {
+   "value": "https://user:pw@x.example/a.jpg",
+   "type": "image"
+  },
+  {
+   "value": "https://[::1]/a.jpg",
+   "type": "image"
+  },
+  {
+   "value": "https://x.example\\a.jpg",
+   "type": "image",
+   "why": "a backslash is a slash"
+  },
+  {
+   "value": "https://1.2.3.4/a.jpg",
+   "type": "image"
+  },
+  {
+   "value": "https://xn--bcher-kva.example/a.png",
+   "type": "image"
+  },
+  {
+   "value": "https://images.unsplash.com/photo-1579206464424-7e43a81cadc1?w=640&fm=jpg&crop=entropy",
+   "type": "image",
+   "why": "format named in the query"
+  },
+  {
+   "value": "https://cdn.example/img/abc?format=WEBP",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/img/abc?format=jpeg",
+   "type": "image"
+  },
+  {
+   "value": "https://cdn.example/img/abc?fm=%6Apg",
+   "type": "image",
+   "why": "decoded first"
+  },
+  {
+   "value": "https://cdn.example/img/abc?fm=jpg&fm=pdf",
+   "type": "image",
+   "why": "the first one counts"
+  },
+  {
+   "value": "data:image/png;base64,iVBORw0KGgo=",
+   "type": "image"
+  },
+  {
+   "value": "DATA:IMAGE/PNG;base64,AA",
+   "type": "image"
+  },
+  {
+   "value": "data:image/svg+xml,%3Csvg/%3E",
+   "type": "image"
+  },
+  {
+   "value": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10",
+   "type": "link",
+   "why": "nothing in it says picture"
+  },
+  {
+   "value": "https://example.com/product/123",
+   "type": "link"
+  },
+  {
+   "value": "https://example.com/report.pdf",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/a.tiff",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/a.jpg/",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/a.jpgx",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/a#b.jpg",
+   "type": "link",
+   "why": "only the fragment says so"
+  },
+  {
+   "value": "https://cdn.example/a%2Ejpg",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/img/abc?fm=pdf",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/img/abc?fm=pdf&fm=jpg",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/img/abc?FM=jpg",
+   "type": "link"
+  },
+  {
+   "value": "https://cdn.example/img/abc?fm=jpg%20",
+   "type": "link"
+  },
+  {
+   "value": "https:///a.jpg",
+   "type": "link",
+   "why": "'a.jpg' is the host here"
+  },
+  {
+   "value": "https://images.example/photo",
+   "type": "link",
+   "why": "a host called images proves nothing"
+  },
+  {
+   "value": "http://localhost",
+   "type": "link"
+  },
+  {
+   "value": "javascript:alert(1).png",
+   "type": "text"
+  },
+  {
+   "value": "photo.jpg",
+   "type": "text"
+  },
+  {
+   "value": "//cdn.example/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "ftp://cdn.example/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://",
+   "type": "text"
+  },
+  {
+   "value": "https://exa mple.com/a.jpg",
+   "type": "text",
+   "why": "a space in the host"
+  },
+  {
+   "value": "https://x.example:99999/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://x.example:abc/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://[::1/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://1.2.3.4.5/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://256.1.1.1/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "https://a<b.example/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": "data:text/html,x",
+   "type": "text"
+  },
+  {
+   "value": "data:image/;base64,AA",
+   "type": "text"
+  },
+  {
+   "value": "see https://cdn.example/a.jpg",
+   "type": "text"
+  },
+  {
+   "value": {
+    "value": 12,
+    "unit": "cm"
+   },
+   "type": "quantity"
+  },
+  {
+   "value": {
+    "value": null,
+    "unit": ""
+   },
+   "type": "quantity"
+  },
+  {
+   "value": {
+    "value": 1.5,
+    "unit": "kg"
+   },
+   "type": "quantity"
+  },
+  {
+   "value": {
+    "value": "12",
+    "unit": "cm"
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "value": true,
+    "unit": "cm"
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "value": 12
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "value": 12,
+    "unit": "cm",
+    "x": 1
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "value": 12,
+    "unit": 3
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "contentUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+   },
+   "type": "image",
+   "why": "'image link' chosen for an address that does not say so"
+  },
+  {
+   "value": {
+    "contentUrl": "https://cdn.example/a.jpg"
+   },
+   "type": "image"
+  },
+  {
+   "value": {
+    "contentUrl": ""
+   },
+   "type": "image"
+  },
+  {
+   "value": {
+    "contentUrl": "not an address"
+   },
+   "type": "image",
+   "why": "the shape is the type; whether it can be drawn is a second question"
+  },
+  {
+   "value": {
+    "contentUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10",
+    "caption": "front"
+   },
+   "type": "object",
+   "why": "one key more and it is an ordinary object"
+  },
+  {
+   "value": {
+    "@type": "ImageObject",
+    "contentUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+   },
+   "type": "object",
+   "why": "no JSON-LD in stored data: the shape is the one key"
+  },
+  {
+   "value": {
+    "contentUrl": 42
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "contentUrl": null
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "contentUrl": [
+     "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+    ]
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "contenturl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+   },
+   "type": "object"
+  },
+  {
+   "value": {
+    "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO6jkJ&s=10"
+   },
+   "type": "object",
+   "why": "a key NAMED image proves nothing"
+  }
+ ]
+}

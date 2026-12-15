@@ -12,6 +12,7 @@ import {
   AttrNode,
   ComplexType,
   JsonObject,
+  JsonValue,
   LEAF_TYPES,
   LeafType,
   NODE_TYPES,
@@ -338,7 +339,8 @@ function LeafInput({ node, disabled, onValue, onUnit }: { node: AttrNode; disabl
       return (
         <div className={s.imgEdit}>
           <Input size_="sm" type="url" mono disabled={disabled} value={url} placeholder="https://…/photo.jpg" onChange={(e) => onValue(e.target.value)} title={t("imageTitle")} />
-          {url.trim() && <ImageThumb url={url} />}
+          {/* keyed by the address: a load that failed while it was being typed must not stick */}
+          {url.trim() && <ImageThumb key={url.trim()} url={url} />}
         </div>
       );
     }
@@ -421,7 +423,8 @@ function EditRow({
 type ImportMode = "merge" | "replace";
 
 /** Paste a JSON object. Types are inferred from the values exactly as they are for stored
- *  data, so a URL becomes a link, an image URL an image, `{value, unit}` a quantity. */
+ *  data, so a URL becomes a link, an image URL or `{"contentUrl": …}` an image link,
+ *  `{value, unit}` a quantity. */
 function ImportModal({ open, onClose, onApply, currentKeys }: { open: boolean; onClose: () => void; onApply: (obj: Record<string, unknown>, mode: ImportMode) => void; currentKeys: string[] }) {
   const t = useT(attrs);
   const tc = useT(common);
@@ -558,11 +561,16 @@ export function AttrsEditor({
     (next: AttrNode[]) => {
       setNodes(next);
       if (!onChange) return;
-      const out = { ...toJson(next), ...hiddenValue };
+      const out: JsonObject = { ...toJson(next), ...hiddenValue };
+      // A row the person cannot edit is never re-serialised: it goes back exactly as it came.
+      // Reading a value into the tree and writing it out again is not always the identity (a
+      // quantity with an empty unit collapses to a bare number), and a "change" to a read-only
+      // key would have the server refuse the whole save over an attribute nobody touched.
+      for (const k of readOnly) if (k in out && k in visibleValue) out[k] = visibleValue[k] as JsonValue;
       lastEmitted.current = stableStringify(Object.fromEntries(Object.entries(out).filter(([k]) => !hidden.has(k))));
       onChange(out);
     },
-    [onChange, hiddenValue, hidden],
+    [onChange, hiddenValue, hidden, readOnly, visibleValue],
   );
 
   const [pendingType, setPendingType] = useState<{ id: string; to: NodeType; count: number } | null>(null);
