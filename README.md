@@ -414,6 +414,23 @@ Both are shown **resolved**: the tree badges each node's effective tolerance and
 
 ---
 
+## Code checks
+
+The same checks run on every push (`.github/workflows/ci.yml`) and on a laptop:
+
+```bash
+# backend/  (ruff and vulture are not in the image: `pip install ruff vulture`, or `uvx ruff ...`)
+pytest            # tests; they need no database
+ruff check .      # lint: unused imports, complexity, leftovers (rules in pyproject.toml)
+vulture           # code nobody calls (false alarms go in vulture_allowlist.py, with the reason)
+
+# frontend/
+npm run typecheck # TypeScript, strict
+npm test          # vitest
+npm run lint      # eslint: React hooks, complexity, file and function length (eslint.config.js)
+npm run unused    # knip: files, exports and dependencies nobody uses
+```
+
 ## Versioning
 
 SemVer. Bump `version` in `backend/pyproject.toml` and `frontend/package.json` together, tag `vX.Y.Z`, push the tag, then bump the pin in each consuming service in its own PR — that is what keeps the services independently deployable.

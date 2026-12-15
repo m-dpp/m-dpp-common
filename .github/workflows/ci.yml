@@ -1,0 +1,80 @@
+# Checks that run on every push and pull request.
+#
+#   backend    tests, lint (ruff), dead-code check (vulture)
+#   frontend   type check, tests (vitest), lint (eslint), unused files/exports/dependencies (knip)
+#
+# The same commands run locally:
+#   backend/    ruff check . && vulture && pytest
+#   frontend/   npm run typecheck && npm test && npm run lint && npm run unused
+
+name: ci
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: m-dpp-common
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        working-directory: m-dpp-common/backend
+        run: |
+          pip install -e '.[dev]' ruff vulture
+      - name: Tests
+        working-directory: m-dpp-common/backend
+        run: pytest -q
+      # Reporting only until the first clean-up is done (see the findings in
+      # the run's log); then remove `continue-on-error` so they block.
+      - name: Lint (ruff)
+        working-directory: m-dpp-common/backend
+        continue-on-error: true
+        run: ruff check .
+      - name: Dead code (vulture)
+        working-directory: m-dpp-common/backend
+        continue-on-error: true
+        run: vulture
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: m-dpp-common
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: m-dpp-common/frontend/package-lock.json
+      - name: Install
+        working-directory: m-dpp-common/frontend
+        run: |
+          npm ci --no-audit --no-fund
+      - name: Type check
+        working-directory: m-dpp-common/frontend
+        run: npm run typecheck
+      - name: Tests
+        working-directory: m-dpp-common/frontend
+        run: npm test
+      # Reporting only until the first clean-up is done (see the findings in
+      # the run's log); then remove `continue-on-error` so they block.
+      - name: Lint (eslint)
+        working-directory: m-dpp-common/frontend
+        continue-on-error: true
+        run: npm run lint
+      - name: Unused code (knip)
+        working-directory: m-dpp-common/frontend
+        continue-on-error: true
+        run: npm run unused

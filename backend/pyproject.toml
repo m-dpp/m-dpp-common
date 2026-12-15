@@ -23,3 +23,46 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+# --- quality gates (CI runs them on every push, see ../.github/workflows/ci.yml) ---
+#   ruff check .        style, likely bugs, unused imports and variables, complexity
+#   vulture             code nothing refers to
+
+[tool.ruff]
+target-version = "py311"
+line-length = 140
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes: unused imports / variables, undefined names
+    "I",        # import order
+    "B",        # bugbear: likely bugs
+    "UP",       # outdated syntax
+    "SIM",      # needlessly complicated code
+    "C90",      # complexity
+    "PLR0915",  # too many statements in one function
+    "T20",      # print() left behind
+    "ERA",      # commented-out code
+]
+ignore = [
+    "B008",     # FastAPI's Depends(...) in argument defaults is how the framework works
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-statements = 60
+
+[tool.ruff.lint.per-file-ignores]
+"vulture_allowlist.py" = ["F821", "B018"]  # only names things; never run
+"tests/*" = ["PLR0915", "C901"]               # a test reads top to bottom
+
+[tool.vulture]
+paths = ["src", "vulture_allowlist.py"]
+min_confidence = 60
+# what frameworks call by name, never by reference
+ignore_decorators = ["@router.*", "@roles_router.*", "@org_roles_router.*", "@app.*", "@field_validator", "@model_validator", "@validates", "@pytest.fixture"]
+# `cls` is the first parameter pydantic requires on a validator, used or not.
+ignore_names = ["model_config", "__tablename__", "__table_args__", "cls"]
