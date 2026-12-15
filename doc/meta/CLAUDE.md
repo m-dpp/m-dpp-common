@@ -324,6 +324,13 @@ entity-agnostic.
   writing it out is not always the identity (`{"value": 5, "unit": ""}` → `5`); the "change" was
   then named in the PATCH and the server refused the whole save over an attribute the person never
   touched. `ImageThumb` is keyed by its address, so a load that failed while typing does not stick.
+- 2026-12-15 (0.17.2): `AttrsEditor` gains **`fixedKeys`** — the top-level keys are given: none
+  added, renamed or imported; values, types and removal stay. For a host that lays ONE bag out
+  through several editors (dpp-app's template form: one editor per attribute, the others' keys in
+  `hiddenKeys`, which already pass through untouched). To make that usable the editor no longer
+  rebuilds its rows when a new `value` arrives whose VISIBLE part is unchanged (`lastSeen`): a
+  keystroke in one editor used to re-derive every sibling and unfold its objects. A single-editor
+  host sees no difference. The editor still knows nothing about templates or sections.
 - 2026-12-15 (0.17.1): **Every image link is stored as `{"contentUrl": "…"}`** — the owner's
   correction of 0.17.0, which wrapped only an address that did not name its format: "exactly as
   number + unit — if it is an image link, say that in the structure". So the STRUCTURE is the

@@ -70,6 +70,11 @@ export interface AttrsEditorProps {
   allowImport?: boolean;
   /** Offer "copy JSON" (the visible attributes, pretty-printed, to the clipboard). Default true. */
   allowCopy?: boolean;
+  /** Edit mode: the top-level keys are GIVEN — none can be added, renamed or imported; a
+   *  value, its type and what is inside an object or list stay editable, and a row can still
+   *  be removed. For a host that lays the bag out itself (one editor per attribute or per
+   *  section, the rest passed through `hiddenKeys`) and so decides where a key belongs. */
+  fixedKeys?: boolean;
 }
 
 /** The bundle key of a type's name — translated where it is rendered. */
@@ -354,6 +359,7 @@ function EditRow({
   inList,
   dup,
   readOnly,
+  keyLocked,
   ctx,
   provenance,
 }: {
@@ -361,6 +367,8 @@ function EditRow({
   inList: boolean;
   dup: boolean;
   readOnly: boolean;
+  /** The name cannot be changed here (the host's `fixedKeys`); everything else can. */
+  keyLocked?: boolean;
   ctx: EditCtx;
   provenance?: AttrProvenance;
 }) {
@@ -380,7 +388,7 @@ function EditRow({
       {inList ? (
         <span className={s.indexBox}>[{node.key}]</span>
       ) : (
-        <Input size_="sm" mono className={dup ? s.dup : undefined} disabled={readOnly} value={node.key} placeholder={t("namePlaceholder")} onChange={(e) => ctx.onKey(node.id, e.target.value)} title={dup ? t("duplicateName") : undefined} />
+        <Input size_="sm" mono className={dup ? s.dup : undefined} disabled={readOnly || keyLocked} value={node.key} placeholder={t("namePlaceholder")} onChange={(e) => ctx.onKey(node.id, e.target.value)} title={dup ? t("duplicateName") : undefined} />
       )}
       <Select size_="sm" disabled={readOnly} value={node.type} onChange={(e) => ctx.onType(node.id, e.target.value as NodeType)} options={NODE_TYPES.map((nt) => ({ value: nt, label: t(typeKey(nt)) }))} aria-label={t("typeLabel")} />
       {complex ? (
@@ -531,6 +539,7 @@ export function AttrsEditor({
   collapsedByDefault,
   allowImport = true,
   allowCopy = true,
+  fixedKeys = false,
 }: AttrsEditorProps) {
   const t = useT(attrs);
   const empty = emptyText ?? t("empty");
@@ -550,9 +559,16 @@ export function AttrsEditor({
   // something we did not just emit (so echoing onChange back does not reset rows).
   const [nodes, setNodes] = useState<AttrNode[]>(() => fromJson(visibleValue));
   const lastEmitted = useRef<string | null>(null);
+  // What the rows were last derived from. A host that shows one bag through several editors
+  // (each hiding the others' keys) sends every editor a new `value` on every keystroke in
+  // any of them; an editor whose own visible part did not change must keep its rows — and
+  // with them which objects are folded — instead of rebuilding them.
+  const lastSeen = useRef<string | null>(null);
   useEffect(() => {
     const incoming = stableStringify(visibleValue);
     if (incoming === lastEmitted.current) return;
+    if (lastSeen.current !== null && incoming === lastSeen.current) return;
+    lastSeen.current = incoming;
     lastEmitted.current = null;
     setNodes(fromJson(visibleValue).map((n) => (collapsedByDefault && isComplex(n.type) ? { ...n, collapsed: true } : n)));
   }, [visibleValue, collapsedByDefault]);
@@ -561,6 +577,9 @@ export function AttrsEditor({
     (next: AttrNode[]) => {
       setNodes(next);
       if (!onChange) return;
+      // A row named like a HIDDEN key is not this editor's to write: the hidden value passes
+      // through, and the row is marked as a duplicate name (see `dup` below) so the person
+      // sees why it does not count. `hiddenValue` last, so it wins either way.
       const out: JsonObject = { ...toJson(next), ...hiddenValue };
       // A row the person cannot edit is never re-serialised: it goes back exactly as it came.
       // Reading a value into the tree and writing it out again is not always the identity (a
@@ -568,6 +587,7 @@ export function AttrsEditor({
       // key would have the server refuse the whole save over an attribute nobody touched.
       for (const k of readOnly) if (k in out && k in visibleValue) out[k] = visibleValue[k] as JsonValue;
       lastEmitted.current = stableStringify(Object.fromEntries(Object.entries(out).filter(([k]) => !hidden.has(k))));
+      lastSeen.current = lastEmitted.current;
       onChange(out);
     },
     [onChange, hiddenValue, hidden, readOnly, visibleValue],
@@ -605,7 +625,9 @@ export function AttrsEditor({
   // before the merge, and kept from the current tree on a replace, so the editor cannot
   // produce a patch the server would refuse anyway.
   const applyImport = (obj: Record<string, unknown>, importMode: ImportMode) => {
-    const allowed = Object.fromEntries(Object.entries(obj).filter(([k]) => !readOnly.has(k)));
+    // nor a hidden one: that key is somebody else's to show (another editor of the same bag,
+    // or nobody's), and its stored value would silently win over the pasted one
+    const allowed = Object.fromEntries(Object.entries(obj).filter(([k]) => !readOnly.has(k) && !hidden.has(k)));
     if (importMode === "replace") {
       const kept = nodes.filter((n) => readOnly.has(n.key.trim()));
       emit([...kept, ...mergeImported([], allowed, "replace")]);
@@ -650,12 +672,12 @@ export function AttrsEditor({
   const dups = duplicateKeys(nodes);
   return (
     <div className={s.root}>
-      {nodes.length === 0 && <div className={s.empty}>{empty}</div>}
+      {nodes.length === 0 && !fixedKeys && <div className={s.empty}>{empty}</div>}
       {nodes.map((n) => (
-        <EditRow key={n.id} node={n} inList={false} dup={dups.has(n.key.trim())} readOnly={readOnly.has(n.key)} ctx={ctx} provenance={provenance?.[n.key]} />
+        <EditRow key={n.id} node={n} inList={false} dup={dups.has(n.key.trim()) || hidden.has(n.key.trim())} readOnly={readOnly.has(n.key)} keyLocked={fixedKeys} ctx={ctx} provenance={provenance?.[n.key]} />
       ))}
-      <Adders parentId={null} ctx={ctx} root onImport={allowImport ? () => setImporting(true) : undefined} getJson={allowCopy && nodes.length > 0 ? () => toJson(nodes) : undefined} />
-      {allowImport && <ImportModal open={importing} onClose={() => setImporting(false)} onApply={applyImport} currentKeys={nodes.map((n) => n.key.trim())} />}
+      {!fixedKeys && <Adders parentId={null} ctx={ctx} root onImport={allowImport ? () => setImporting(true) : undefined} getJson={allowCopy && nodes.length > 0 ? () => toJson(nodes) : undefined} />}
+      {allowImport && !fixedKeys && <ImportModal open={importing} onClose={() => setImporting(false)} onApply={applyImport} currentKeys={[...nodes.map((n) => n.key.trim()), ...hidden]} />}
       <Modal
         open={pendingType !== null}
         onClose={() => setPendingType(null)}
