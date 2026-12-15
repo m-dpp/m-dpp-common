@@ -28,7 +28,7 @@ jobs:
           path: m-dpp-common
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.14"
       - name: Install
         working-directory: m-dpp-common/backend
         run: |
