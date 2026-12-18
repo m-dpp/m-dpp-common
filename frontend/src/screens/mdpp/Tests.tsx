@@ -13,6 +13,7 @@ import { NO_FILTERS, TestFilters, TestFiltersBar } from "./TestFilters";
 import { RegisterTestModal, WithdrawTestModal } from "./TestModals";
 import { TestsTable } from "./TestsTable";
 import s from "./mdpp.module.css";
+import { ROLE } from "../../api/roles";
 
 // The screen is in parts: `TestFilters.tsx` (the filter bar), `TestsTable.tsx` (the table, a row,
 // and the result it expands into), `TestModals.tsx` (register, withdraw). This file holds the list.
@@ -75,15 +76,15 @@ function useTestList(pathScope: string | null) {
   );
   // `laboratory_id` and `requested_by` are m-dpp-identity organisation ids,
   // which mdpp stores directly — one id per organisation, everywhere.
-  const { organisations: labs } = useOrganisationsWithRole("laboratory");
+  const { organisations: labs } = useOrganisationsWithRole(ROLE.LABORATORY);
   // who COMMISSIONED the test, as distinct from who ran it
-  const { organisations: requesters } = useOrganisationsWithRole("economic_operator");
+  const { organisations: requesters } = useOrganisationsWithRole(ROLE.ECONOMIC_OPERATOR);
 
   // Open on the organisation you are acting for — same reasoning as the
   // Declarations screen, and applied on change rather than on every render so
   // clearing it sticks.
   const actingOrgId = principal?.organisation?.id ?? null;
-  const commissions = (principal?.roles ?? []).includes("economic_operator");
+  const commissions = (principal?.roles ?? []).includes(ROLE.ECONOMIC_OPERATOR);
   const appliedFor = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (appliedFor.current === actingOrgId) return;

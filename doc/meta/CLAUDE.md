@@ -352,6 +352,12 @@ entity-agnostic.
     byte-for-byte with passport-app); `fromJsonValue` reads a text per language before it.
   - New props: `languages` (named + offered when a text is made per language; without it the
     reader's own language is offered) and, view mode, `labels` (top-level key → display name).
+- 2026-12-18 (0.20.0): **the role names are constants**: `m_dpp_common/roles.py` (back end) and
+  `api/roles.ts` (`ROLE`, front end). The library's own policy defaults, role list and scoping
+  defaults use them; their VALUES are unchanged (checked against 0.19.0, and each service's
+  policy checksum is the same). Import the module as `role_names`: services have local
+  variables called `roles` (a principal's), and `roles.LABORATORY in roles` is an error that
+  no linter reports. Not settings: the services' rules are written against these names.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is

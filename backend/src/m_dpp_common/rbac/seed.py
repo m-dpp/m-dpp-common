@@ -20,15 +20,17 @@ not a second copy of the table.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from m_dpp_common import roles as role_names
+
 # each role: its name, its label, its description
 JRC_ROLES: list[tuple[str, str, str]] = [
-    ("public", "Public", "Public access — read-only, restricted attributes"),
-    ("end_user_professional", "End User Professional", "End-user professional (e.g. retailer, stylist)"),
-    ("recycler", "Recycler", "End-of-life operator / recycler"),
-    ("supply_chain_professional", "Supply Chain Pro", "Supply chain professional — full read/write"),
-    ("authority", "Authority", "Regulatory authority — full read access"),
-    ("economic_operator", "Economic Operator", "Economic operator — full read/write"),
-    ("laboratory", "Laboratory", "Laboratory (e.g. CoE HAN BioCentre)"),
+    (role_names.PUBLIC, "Public", "Public access — read-only, restricted attributes"),
+    (role_names.END_USER_PROFESSIONAL, "End User Professional", "End-user professional (e.g. retailer, stylist)"),
+    (role_names.RECYCLER, "Recycler", "End-of-life operator / recycler"),
+    (role_names.SUPPLY_CHAIN_PROFESSIONAL, "Supply Chain Pro", "Supply chain professional — full read/write"),
+    (role_names.AUTHORITY, "Authority", "Regulatory authority — full read access"),
+    (role_names.ECONOMIC_OPERATOR, "Economic Operator", "Economic operator — full read/write"),
+    (role_names.LABORATORY, "Laboratory", "Laboratory (e.g. CoE HAN BioCentre)"),
     # ONE level of platform administration. `platform_admin` governs the
     # installation: role records, RBAC permission matrices, the fibre taxonomy,
     # organisations, identities and memberships, owner transfer. Cross-tenant,
@@ -43,7 +45,7 @@ JRC_ROLES: list[tuple[str, str, str]] = [
     # held together with `platform_admin`, by the same organisation, so nobody
     # ever met it as a separate thing — see RETIRED_ROLES below.
     (
-        "platform_admin",
+        role_names.PLATFORM_ADMIN,
         "Platform Admin",
         "Governs this installation: roles, access rules, the fibre taxonomy, organisations, identities and memberships",
     ),
@@ -57,7 +59,7 @@ JRC_ROLES: list[tuple[str, str, str]] = [
 #: platform administrator could do came from the `administrator` row (writing a
 #: fibre node's `description`, say). Folding the grants keeps that organisation's
 #: effective access exactly what it was.
-RETIRED_ROLES: dict[str, str] = {"administrator": "platform_admin"}
+RETIRED_ROLES: dict[str, str] = {"administrator": role_names.PLATFORM_ADMIN}
 
 # Safe defaults for a role the service's policy does not mention (e.g. one created
 # at runtime): may see, may not change. Tighten/loosen in the dashboard.

@@ -21,6 +21,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from m_dpp_common import roles as role_names
+
 # ── the five permission shapes every policy is built from ────────────────
 NONE = dict(can_list=False, can_read=False, can_create=False, can_update=False, can_delete=False)
 READ = dict(can_list=True, can_read=True, can_create=False, can_update=False, can_delete=False)
@@ -59,14 +61,14 @@ APP_RESOURCE_TYPES: list[str] = ["rbac"]
 #: the rule lives beside it, in m-dpp-identity: an organisation's own
 #: `org_admin` may edit that organisation's record, lab configuration and keys.
 COMMON_RESOURCE_DEFAULTS: dict[str, dict] = {
-    "platform_admin":            {"organisations": FULL, "rbac": FULL, "subjects": FULL},
-    "public":                    {"organisations": READ, "rbac": NONE, "subjects": NONE},
-    "end_user_professional":     {"organisations": READ, "rbac": NONE, "subjects": NONE},
-    "recycler":                  {"organisations": READ, "rbac": NONE, "subjects": NONE},
-    "supply_chain_professional": {"organisations": READ, "rbac": NONE, "subjects": NONE},
-    "authority":                 {"organisations": READ, "rbac": READ, "subjects": NONE},
-    "economic_operator":         {"organisations": READ, "rbac": NONE, "subjects": NONE},
-    "laboratory":                {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.PLATFORM_ADMIN:            {"organisations": FULL, "rbac": FULL, "subjects": FULL},
+    role_names.PUBLIC:                    {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.END_USER_PROFESSIONAL:     {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.RECYCLER:                  {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.SUPPLY_CHAIN_PROFESSIONAL: {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.AUTHORITY:                 {"organisations": READ, "rbac": READ, "subjects": NONE},
+    role_names.ECONOMIC_OPERATOR:         {"organisations": READ, "rbac": NONE, "subjects": NONE},
+    role_names.LABORATORY:                {"organisations": READ, "rbac": NONE, "subjects": NONE},
 }
 
 

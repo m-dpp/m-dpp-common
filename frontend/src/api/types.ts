@@ -6,6 +6,8 @@
  * solved: each app no longer issues its own id for the same company, so there
  * is nothing left to reconcile. */
 
+import { ROLE } from "./roles";
+
 export interface Organisation {
   id: string;
   name: string;
@@ -284,4 +286,4 @@ export interface IdentityAbout {
  * A set, though it holds one name: it mirrors identity's `GOVERNING_ROLES`, and
  * the screens ask "is this one of them?" rather than naming the role.
  */
-export const GOVERNING_ROLES: ReadonlySet<string> = new Set(["platform_admin"]);
+export const GOVERNING_ROLES: ReadonlySet<string> = new Set([ROLE.PLATFORM_ADMIN]);

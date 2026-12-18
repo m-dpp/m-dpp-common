@@ -13,6 +13,7 @@ import { useT } from "../../i18n/translate";
 import { useMdpp } from "../../mdpp/context";
 import type { TestListItem } from "../../mdpp/types";
 import s from "./mdpp.module.css";
+import { ROLE } from "../../api/roles";
 
 // ── withdraw ─────────────────────────────────────────────────────────────
 
@@ -113,7 +114,7 @@ export function RegisterTest({ gs1Path, onRegistered, label, resourceType = "tes
   const tx = useT(testsText);
   const { can } = usePrincipal();
   const [open, setOpen] = useState(false);
-  const { organisations: labs } = useOrganisationsWithRole("laboratory");
+  const { organisations: labs } = useOrganisationsWithRole(ROLE.LABORATORY);
   if (!can(resourceType, "create")) return null;
   return (
     <>

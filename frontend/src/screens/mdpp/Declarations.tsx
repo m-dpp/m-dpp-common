@@ -18,6 +18,7 @@ import { useMdpp } from "../../mdpp/context";
 import type { DeclarationListItem, Gs1Level } from "../../mdpp/types";
 import { CompositionEditor, type CompositionRow, toComponents } from "./CompositionEditor";
 import s from "./mdpp.module.css";
+import { ROLE } from "../../api/roles";
 
 const LEVELS: Gs1Level[] = ["model", "variant", "batch", "item"];
 
@@ -49,13 +50,13 @@ export function Declarations({ pathScope = null, resourceType = "declarations" }
 
   // `declared_by` is an m-dpp-identity organisation id, which mdpp stores
   // directly — one id per organisation, the same in every service.
-  const { organisations: declarers } = useOrganisationsWithRole("economic_operator");
+  const { organisations: declarers } = useOrganisationsWithRole(ROLE.ECONOMIC_OPERATOR);
 
   // Open on the organisation you are acting for, so what you can write and what
   // you see line up. Applied when that organisation CHANGES, never on every
   // render, or clearing the filter would be undone on the spot.
   const actingOrgId = principal?.organisation?.id ?? null;
-  const declares = (principal?.roles ?? []).includes("economic_operator");
+  const declares = (principal?.roles ?? []).includes(ROLE.ECONOMIC_OPERATOR);
   const appliedFor = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (appliedFor.current === actingOrgId) return;

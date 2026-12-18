@@ -22,6 +22,8 @@ from collections.abc import Iterable
 
 from sqlalchemy import false, or_, true
 
+from m_dpp_common import roles as role_names
+
 #: GS1 paths at model level look like `8013/{gmn}`.
 MODEL_PATH_PREFIX = "8013/"
 
@@ -84,7 +86,7 @@ def visible_to_role(
     path_column,
     roles: Iterable[str],
     *,
-    oversight_roles: Iterable[str] = ("authority",),
+    oversight_roles: Iterable[str] = (role_names.AUTHORITY,),
     depth: str | None = None,
 ):
     """What a role may LIST regardless of ownership.
@@ -106,7 +108,7 @@ def visible_to_role(
     return true()
 
 
-def readable(path_column, owner_column, *, organisation_ids, roles, oversight_roles=("authority",)):
+def readable(path_column, owner_column, *, organisation_ids, roles, oversight_roles=(role_names.AUTHORITY,)):
     """The usual read scope: what you own, OR what your role lets you see."""
     clauses = [owned_by_any(owner_column, organisation_ids)]
     role_clause = visible_to_role(path_column, roles, oversight_roles=oversight_roles)
