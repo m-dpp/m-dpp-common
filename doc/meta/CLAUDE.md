@@ -405,6 +405,16 @@ entity-agnostic.
     them, each with the service that uses it — a name no service uses does not go there.
   - Backend and front end now carry the same version again (the backend was at 0.15.0 while
     the tags stood at 0.14.7, so a build from a service's pin failed: `retire_roles` missing).
+- 2026-12-18: **`make_rbac_router` in parts** (it was one function of 440 lines, complexity 60).
+  `_Mounting` holds what one mounted router works with (the service's models, its gate, its hooks);
+  each handler's work is a plain function taking it (`_create_role`, `_register_attribute`,
+  `_sync_attrs`, `_grant_role`, `_revoke_role`, …); small builders register the routes, in the same
+  order, under the same names. Nothing changes for a service: the routes and OpenAPI that dpp-app,
+  m-dpp-app and m-dpp-identity mount are byte-identical before and after. The handlers had no
+  tests that ran them: `tests/test_rbac_admin_flow.py` (12 tests, written against the old function
+  first) runs every endpoint against a real PostgreSQL, where `TEST_DATABASE_URL` names one — CI
+  has a `postgres` service for it; without the variable they are skipped. CI now FAILS on a
+  function over the limits.
 
 ## Open questions
 - Whether any mdpp data is non-public (decides how much read-RBAC mdpp needs).

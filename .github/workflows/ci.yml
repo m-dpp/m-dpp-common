@@ -22,6 +22,15 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # for tests/test_rbac_admin_flow.py: the access-control router against a real database
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,16 +44,13 @@ jobs:
           pip install -e '.[dev]' ruff vulture
       - name: Tests
         working-directory: m-dpp-common/backend
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/postgres
         run: pytest -q
+      # includes the limits on length and branching of a function (pyproject.toml)
       - name: Lint (ruff)
         working-directory: m-dpp-common/backend
-        run: ruff check . --ignore C901,PLR0915
-      # Reporting only: the functions that are too long or too branched are
-      # listed here until they are split up; then fold this into the step above.
-      - name: Complexity (ruff, reporting only)
-        working-directory: m-dpp-common/backend
-        continue-on-error: true
-        run: ruff check . --select C901,PLR0915
+        run: ruff check .
       - name: Dead code (vulture)
         working-directory: m-dpp-common/backend
         run: vulture
