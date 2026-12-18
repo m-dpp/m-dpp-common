@@ -1,5 +1,7 @@
 # m-dpp-common
 
+> **Changing the code?** [`ARCHITECTURE.md`](ARCHITECTURE.md) is the map: the layers, what each folder holds, the tests and checks, and where to make a change.
+
 Shared **libraries** for the mDPP services (`dpp-app`, `mdpp-app`, `passport-app`,
 `m-dpp-identity`). Two halves, one repo, no runtime of its own:
 

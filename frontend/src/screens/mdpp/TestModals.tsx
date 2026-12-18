@@ -199,7 +199,7 @@ export function RegisterTestModal({
         </LabelledSelect>
         <LabelledInput
           label={tx("ticket")}
-          placeholder="SIM-OK-0001"
+          placeholder="LAB-2026-0001"
           value={ticket}
           onChange={(e) => setTicket(e.target.value)}
           hint={tx("ticketHint")}

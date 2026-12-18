@@ -358,6 +358,10 @@ entity-agnostic.
   policy checksum is the same). Import the module as `role_names`: services have local
   variables called `roles` (a principal's), and `roles.LABORATORY in roles` is an error that
   no linter reports. Not settings: the services' rules are written against these names.
+- 2026-12-18: **`ARCHITECTURE.md`** at the repo root: the map of the code for whoever changes it next
+  (what runs, the layers, each folder, tests and checks, where to make a change). It says what
+  is, including where the layering is unfinished. Keep it true when a module moves. Also: the
+  sample ticket in the register-a-test dialog no longer names the simulated laboratory.
 - (Append new mdpp-common decisions here.)
 
 - 2026-10-05 (0.13.0): AttrsEditor leaf types `link` and `quantity`, and **Import JSON**. A link is
