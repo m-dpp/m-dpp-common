@@ -415,6 +415,17 @@ entity-agnostic.
   first) runs every endpoint against a real PostgreSQL, where `TEST_DATABASE_URL` names one — CI
   has a `postgres` service for it; without the variable they are skipped. CI now FAILS on a
   function over the limits.
+- 2026-12-18: **the four front-end files over 500 lines are in parts.** `AttrsEditor.tsx` (842)
+  → the editor (tree state, what a change means) plus `ViewRows.tsx`, `EditRows.tsx`,
+  `ImportModal.tsx`, `TypeChangeModal.tsx`, `CopyJsonButton.tsx`, `values.tsx`, `types.ts`.
+  `Tests.tsx` (644) → the screen and its `useTestList` hook plus `TestFilters.tsx` (the filters
+  are ONE state object now, `NO_FILTERS` is "clear"), `TestsTable.tsx`, `TestModals.tsx`.
+  `Rbac.tsx` → one file per tab and `rbacSource.ts`. `FibreTaxonomy.tsx` → the screen,
+  `FibreNodeEditor.tsx`, `FibreNodeModal.tsx`, `fibreTree.ts` (the pure helpers). What the
+  library exports is unchanged. Checked by rendering the Tests, Access control and Fibre screens
+  with the old and the new code as two demo users and comparing the HTML step by step:
+  identical. Still over a limit, reported by lint and left for later: the bodies of
+  `AttributesPanel`, `NodeEditor`, `OrganisationDetail`, `UsersAndLinks` and `Declarations`.
 
 ## Open questions
 - Whether any mdpp data is non-public (decides how much read-RBAC mdpp needs).
